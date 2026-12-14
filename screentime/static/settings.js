@@ -86,6 +86,7 @@ function draw() {
   $("no-limits").hidden = shown.limits.length > 0;
   drawTargets();
   $("idle").value = shown.idle_minutes;
+  $("day-start").value = shown.day_start_hour;
   drawApps();
   $("excluded-sites").replaceChildren(...shown.excluded_sites.map((host) => {
     const row = element("li");
@@ -95,7 +96,9 @@ function draw() {
     row.append(element("span", "name", host), remove);
     return row;
   }));
+  today = shown.today;
   $("erase-date").min = shown.first_day;
+  $("erase-date").max = today;
 }
 
 export default {
@@ -104,9 +107,7 @@ export default {
 
   draw(data) {
     shown = data;
-    today = data.today;
-    $("erase-date").max = today;
-    $("erase-date").value ||= today;
+    $("erase-date").value ||= shown.today;
     draw();
   },
 
@@ -118,6 +119,9 @@ export default {
       save("/api/limit", { kind, key, minutes: Number($("limit-minutes").value) });
     };
     $("idle").onchange = () => save("/api/idle", { minutes: Number($("idle").value) });
+    $("day-start").replaceChildren(...Array.from({ length: 12 }, (_, hour) =>
+      new Option(new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }), hour)));
+    $("day-start").onchange = () => save("/api/day-start", { hour: Number($("day-start").value) });
     $("app-search").oninput = () => shown && drawApps();
     $("new-excluded").onsubmit = async (event) => {
       event.preventDefault();

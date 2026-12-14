@@ -8,7 +8,6 @@ from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 from unittest import mock
 
-from screentime import report
 from screentime.db import Database
 from screentime.report import day_summary
 from screentime.rules import Segment
@@ -39,7 +38,7 @@ class SummaryTest(Base):
             (self.nine + 9600, self.nine + 9900, "active", "b.exe", "input"),
         )
         summary = day_summary(self.db, date(2026, 12, 13))
-        self.assertEqual([h["seconds"] for h in summary["hours"][9:12]], [1800, 3600, 2100])
+        self.assertEqual([h["seconds"] for h in summary["hours"][5:8]], [1800, 3600, 2100])
         self.assertEqual(sum(h["seconds"] for h in summary["hours"]), summary["total"])
         self.assertEqual(sum(a["seconds"] for a in summary["apps"]), summary["total"])
         self.assertEqual(summary["gaps"], {"away": 600})
@@ -48,7 +47,7 @@ class SummaryTest(Base):
         for length in (23, 25):
             start = self.nine
             bounds = (start, start + length * 3600)
-            with mock.patch.object(report, "day_bounds", lambda day: bounds):
+            with mock.patch.object(Database, "day_bounds", lambda db, day: bounds):
                 self.add((bounds[1] - 60, bounds[1], "active", "a.exe", "input"))
                 summary = day_summary(self.db, date(2026, 12, 13))
             self.assertEqual(len(summary["hours"]), length)
@@ -146,12 +145,12 @@ class DashboardTest(DashboardCase):
         self.assertEqual(self.dashboard._server.server_address[0], "127.0.0.1")
 
     def test_day(self):
-        midnight = datetime.combine(date.today(), datetime.min.time())
-        yesterday = (midnight - timedelta(hours=12)).timestamp()
+        today = self.db.day_of()
+        yesterday = self.db.day_bounds(today)[0] - 12 * 3600
         self.add((yesterday, yesterday + 90, "active", "a.exe", "input"))
-        status, data, _ = self.ask("GET", f"/api/day?date={date.today() - timedelta(days=1)}")
+        status, data, _ = self.ask("GET", f"/api/day?date={today - timedelta(days=1)}")
         self.assertEqual((status, data["total"]), (200, 90))
-        self.assertEqual(data["today"], date.today().isoformat())
+        self.assertEqual(data["today"], today.isoformat())
         self.assertEqual(data["first_day"], data["day"])
         self.assertEqual(self.ask("GET", "/api/day")[1]["total"], 0)
 

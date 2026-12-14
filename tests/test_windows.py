@@ -421,15 +421,15 @@ class OpenReportTest(unittest.TestCase):
         self.assertEqual([r["playing sound"] for r in rows], ["", "yes"])
         self.assertEqual({len(r) for r in export(self.db)}, {len(head)})
 
-    def test_deleting_a_day_cuts_open_time_at_midnight(self):
-        self.save((-600, 1000, "word.exe", None), (-600, 1000, "spotify.exe", None, "hidden", True),
+    def test_deleting_a_day_cuts_open_time_where_the_day_starts(self):
+        self.save((-600, 1200, "word.exe", None), (-600, 1200, "spotify.exe", None, "hidden", True),
                   (0, 5, "chrome.exe", "only-seen.com", "screen", False))
         self.db.erase(DAY)
-        midnight = datetime(2026, 12, 13).timestamp()
+        start = datetime(2026, 12, 13, 4).timestamp()
         self.assertEqual(
             [(r["exe"], r["start"], r["end"]) for r in self.db.alongside(0, 1e12)],
-            [("spotify.exe", NINE - 36000, midnight),
-             ("spotify.exe", midnight + 86400, NINE + 60000)],
+            [("spotify.exe", NINE - 36000, start),
+             ("spotify.exe", start + 86400, NINE + 72000)],
         )
         self.assertNotIn("only-seen.com", [s["host"] for s in self.db.con.execute("SELECT host FROM site")])
         self.assertEqual(open_windows(self.db, DAY), {"apps": [], "sites": [], "playing": []})

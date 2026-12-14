@@ -1,11 +1,11 @@
 import sqlite3
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from unittest import mock
 
 from screentime import db as db_module
-from screentime.db import Database, day_bounds
+from screentime.db import Database
 from screentime.rules import Segment
 from screentime.tracker import Clock
 
@@ -59,14 +59,29 @@ class DatabaseTest(unittest.TestCase):
         self.db.recover(now=500)
         self.assertEqual(self.rows(), [])
 
-    def test_days_are_clipped_at_midnight(self):
-        _, midnight = day_bounds(date(2026, 12, 13))
-        self.db.save([Segment(midnight - 60, midnight + 90, "active", "a.exe", "input")], [], 0)
+    def test_days_are_clipped_at_four_in_the_morning(self):
+        four = datetime(2026, 12, 14, 4).timestamp()
+        self.db.save([Segment(four - 60, four + 90, "active", "a.exe", "input")], [], 0)
         lengths = [
-            sum(r["end"] - r["start"] for r in self.db.segments(*day_bounds(day)))
+            sum(r["end"] - r["start"] for r in self.db.segments(*self.db.day_bounds(day)))
             for day in (date(2026, 12, 13), date(2026, 12, 14))
         ]
         self.assertEqual(lengths, [60, 90])
+
+    def test_every_time_is_inside_the_day_it_belongs_to(self):
+        for hour in (0, 2, 4, 11):
+            self.db.set("day_start_hour", hour)
+            # A whole year, so that clock changes are covered where the PC has them.
+            for when in range(int(datetime(2026, 1, 1).timestamp()), int(datetime(2027, 1, 1).timestamp()), 1800):
+                start, end = self.db.day_bounds(self.db.day_of(when))
+                self.assertTrue(start <= when < end, (hour, datetime.fromtimestamp(when)))
+
+    def test_late_evenings_belong_to_the_day_before(self):
+        night = datetime(2026, 12, 14, 3, 59).timestamp()
+        self.assertEqual(self.db.day_of(night), date(2026, 12, 13))
+        self.assertEqual(self.db.day_of(night + 60), date(2026, 12, 14))
+        self.db.set("day_start_hour", 0)
+        self.assertEqual(self.db.day_of(night), date(2026, 12, 14))
 
     def test_settings_changes_are_visible_to_another_connection(self):
         before = self.db.data_version()

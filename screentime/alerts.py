@@ -1,7 +1,6 @@
 """Decides which Windows notifications are due."""
 
 import time
-from datetime import date
 
 from .report import limits
 
@@ -17,7 +16,7 @@ def length(minutes):
 def due(db, now=None):
     """(title, text) for each new alert. Each is returned once only."""
     now = time.time() if now is None else now
-    today = date.fromtimestamp(now).isoformat()
+    today = db.day_of(now).isoformat()
     messages = []
     for limit in limits(db, now):
         used = limit["seconds"] / 60

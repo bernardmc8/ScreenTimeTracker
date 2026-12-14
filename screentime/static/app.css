@@ -313,6 +313,8 @@ h3 + .quiet { max-width: 60ch; margin-bottom: 16px; }
 .help { display: grid; grid-template-columns: auto 1fr; gap: 4px 24px; margin-bottom: 20px; font-size: 13px; }
 .help dd { color: var(--ink-2); }
 #app-search { width: 100%; }
+section > .line + .line, section > .line + .quiet { margin-top: 8px; }
+#day-start { flex: none; }
 #page-settings a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 3px; }
 #page-settings p + .quiet { max-width: 60ch; margin: 16px 0; }
 #erase-all { margin-left: -8px; }

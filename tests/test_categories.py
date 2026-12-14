@@ -6,7 +6,7 @@ from unittest import mock
 
 from screentime import db as db_module
 from screentime import defaults
-from screentime.db import Database, day_bounds
+from screentime.db import Database
 from screentime.report import day_summary, period_bounds, sorting, timeline, trends
 from screentime.sites import clean_host
 from tests.test_web import Base, DashboardCase
@@ -123,7 +123,7 @@ class UpgradeTest(Base):
 
 class TotalsTest(CategoryCase):
     def test_every_view_adds_up_to_the_same_total(self):
-        # Odd lengths, across hours and midnight, with gaps, websites and several categories.
+        # Odd lengths, across hours and days, with gaps, websites and several categories.
         uses = [("chrome.exe", "github.com"), ("chrome.exe", "m.youtube.com"), ("chrome.exe", None),
                 ("code.exe", None), ("msedge.exe", "github.com"), ("odd.exe", None), (None, None)]
         time, number, rows = at(date(2026, 11, 28), 5), 0, []
@@ -199,7 +199,7 @@ class TrendsTest(CategoryCase):
                          (date(2028, 2, 1), date(2028, 3, 1)))
 
     def test_an_unfinished_week_is_compared_up_to_the_same_point(self):
-        self.use(date(2026, 11, 30), 0, 1)                  # the Monday before
+        self.use(date(2026, 11, 30), 4, 1)                  # the Monday before
         self.use(DAY - timedelta(days=7), 9, 2)             # Wednesday, before and after 10:00
         self.use(DAY - timedelta(days=5), 9, 4, "vlc.exe")  # Friday, later in the week
         self.use(DAY, 9, 1)
@@ -219,10 +219,10 @@ class TrendsTest(CategoryCase):
         self.assertEqual({c["previous"] for c in view["categories"]}, {None})
 
     def test_a_long_month_after_a_short_one(self):
-        self.use(date(2026, 2, 1), 0, 1)
+        self.use(date(2026, 2, 1), 4, 1)
         self.use(date(2026, 2, 28), 20, 1)
         self.use(date(2026, 3, 1), 9, 5)
-        view = trends(self.db, "month", date(2026, 3, 31), now=at(date(2026, 3, 31), 1))
+        view = trends(self.db, "month", date(2026, 3, 31), now=at(date(2026, 3, 31), 5))
         self.assertEqual((view["previous"], view["total"]), (2 * 3600, 5 * 3600))
 
     def test_average_is_over_days_with_screen_time(self):
@@ -244,7 +244,7 @@ class CategoryApiTest(DashboardCase):
                      f"/api/trends?date={DAY}", f"/api/day?date={DAY}"):
             status, data, _ = self.ask("GET", path)
             self.assertEqual((status, data["total"], data["today"]),
-                             (200, 3600, date.today().isoformat()), path)
+                             (200, 3600, self.db.day_of().isoformat()), path)
         self.assertEqual(self.ask("GET", "/api/categories")[1]["apps"][0]["key"], "code.exe")
 
     def test_bad_view_requests(self):

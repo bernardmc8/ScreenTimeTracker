@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import winapi
-from .db import Database, day_bounds
+from .db import Database
 from .report import day_summary
 from .rules import ACTIVE
 from .sites import clean_host
@@ -69,8 +69,9 @@ def run(args):
 
 def today(args):
     with Database(args.data) as db:
-        summary = day_summary(db, args.day)
-    print(f"{args.day:%A %d %B %Y}: {duration(summary['total'])}")
+        day = args.day or db.day_of()
+        summary = day_summary(db, day)
+    print(f"{day:%A %d %B %Y}: {duration(summary['total'])}")
     for app in summary["apps"]:
         print(f"  {duration(app['seconds']):>9}  {app['name']}")
     if summary["sites"]:
@@ -89,7 +90,7 @@ def today(args):
 
 def gaps(args):
     with Database(args.data) as db:
-        rows = db.segments(*day_bounds(args.day))
+        rows = db.segments(*db.day_bounds(args.day or db.day_of()))
     for row in rows:
         if row["state"] != ACTIVE:
             a, b = (datetime.fromtimestamp(row[k]) for k in ("start", "end"))
@@ -180,7 +181,7 @@ def main():
     command(run, "track in this window until stopped")
     for function, text in ((today, "totals for a day"), (gaps, "uncounted time and why")):
         sub = command(function, text)
-        sub.add_argument("day", nargs="?", type=date.fromisoformat, default=date.today())
+        sub.add_argument("day", nargs="?", type=date.fromisoformat)
     command(probe, "show live signals without storing them").add_argument(
         "seconds", nargs="?", type=int, default=60
     )

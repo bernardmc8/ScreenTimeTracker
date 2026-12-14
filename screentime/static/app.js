@@ -10,7 +10,7 @@ const REFRESH_MS = 10_000;
 const pages = { today, trends, timeline, focus, categories, settings };
 
 let page = null;
-let selected = null; // null follows today, even past midnight
+let selected = null; // null follows today, even when a new day starts
 let shown = null;
 let request = 0;
 

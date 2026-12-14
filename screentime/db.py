@@ -3,7 +3,7 @@
 import logging
 import sqlite3
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .defaults import COLORS, HOSTS, app_category, starting_sql
@@ -101,7 +101,10 @@ MIGRATIONS = [
 RECORDS = {"segment": "state, app_id, via, site_id", "alongside": "app_id, site_id, place, playing"}
 
 BACKUPS_KEPT = 7
-DEFAULTS = {"idle_seconds": "300", "cap_seconds": "10800", "paused_until": "0", "erased": "0"}
+DEFAULTS = {
+    "idle_seconds": "300", "cap_seconds": "10800", "paused_until": "0", "erased": "0",
+    "day_start_hour": "4",  # so a late evening belongs to the day it began on
+}
 APP_FLAGS = ("never_idle", "ignore_mic", "excluded")
 
 
@@ -170,6 +173,17 @@ class Database:
             "INSERT INTO setting VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (key, str(value)),
         )
+
+    def day_bounds(self, day):
+        """UTC start and end of a day, 23 or 25 hours at clock changes."""
+        start = datetime(day.year, day.month, day.day, int(self.get("day_start_hour")))
+        return start.timestamp(), (start + timedelta(days=1)).timestamp()
+
+    def day_of(self, when=None):
+        """The day a time belongs to, or the current one."""
+        when = time.time() if when is None else when
+        day = date.fromtimestamp(when)
+        return day if when >= self.day_bounds(day)[0] else day - timedelta(days=1)
 
     def data_version(self):
         """Changes when another connection, such as a command, writes to the file."""
@@ -323,7 +337,7 @@ class Database:
 
         Settings stay. So do the names of apps and sites that have a setting or a limit.
         """
-        start, end = day_bounds(day) if day else (float("-inf"), float("inf"))
+        start, end = self.day_bounds(day) if day else (float("-inf"), float("inf"))
         self.con.execute("PRAGMA secure_delete=ON")
         self.con.execute("BEGIN IMMEDIATE")
         try:
@@ -475,9 +489,3 @@ class Database:
                WHERE s.end > :a AND s.start < :b ORDER BY s.start, s.id""",
             {"a": start, "b": end},
         ).fetchall()
-
-
-def day_bounds(day):
-    """UTC start and end of a local calendar day, 23 or 25 hours at clock changes."""
-    midnight = datetime(day.year, day.month, day.day)
-    return midnight.timestamp(), (midnight + timedelta(days=1)).timestamp()

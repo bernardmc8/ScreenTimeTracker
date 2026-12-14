@@ -25,6 +25,8 @@ shortcut, and load the extension again.
   microphone use.
 - After 5 minutes without activity, counting ends at the last activity. You can change the
   5 minutes in Settings.
+- A day runs from 4 AM to 4 AM, so a late evening belongs to the day it began on. You can change
+  the hour in Settings, and past days change with it.
 - Counting always stops after 3 hours without keyboard or mouse input.
 - A website is part of its browser's time, so no minute of active time counts twice.
 - If a video plays on screen and you do not touch the keyboard or mouse for a minute, the video

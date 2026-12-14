@@ -30,10 +30,9 @@ function splitBar(split) {
 const splitText = (split) => Object.entries(split).filter(([, seconds]) => seconds >= 1)
   .map(([part, seconds]) => `${PARTS[part]} ${duration(seconds)}`).join(" · ");
 
-function when(start) {
-  const date = new Date(start * 1000);
+function when({ start, today }) {
   const options = { weekday: "short", day: "numeric", month: "short" };
-  const day = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], options);
+  const day = today ? "Today" : new Date(start * 1000).toLocaleDateString([], options);
   return `${day}, ${clock(start, shortTime)}`;
 }
 
@@ -48,7 +47,7 @@ function sessionRow(session) {
   const length = session.end - session.start;
   const early = session.planned - length >= 60 ? ` of ${duration(session.planned)} planned` : "";
   row.append(head,
-    element("p", "quiet", `${when(session.start)} · ${duration(length)}${early}`),
+    element("p", "quiet", `${when(session)} · ${duration(length)}${early}`),
     splitBar(session.split), element("p", "quiet", splitText(session.split)));
   return row;
 }

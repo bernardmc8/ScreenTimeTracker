@@ -7,9 +7,8 @@ the same time, so its times can add up to more than the total.
 
 import time
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
-from .db import day_bounds
 from .defaults import NEUTRAL, RATINGS
 from .rules import ACTIVE, AWAY, FRONT, LOCKED
 
@@ -53,15 +52,15 @@ class Sorter:
 
 def first_day(db):
     first = db.con.execute("SELECT min(start) FROM segment").fetchone()[0]
-    return date.fromtimestamp(first) if first else date.today()
+    return db.day_of(first)
 
 
 def day_summary(db, day):
-    start, end = day_bounds(day)
+    start, end = db.day_bounds(day)
     sorter = Sorter(db)
     apps, sites, gaps = {}, defaultdict(float), defaultdict(float)
     categories, ratings = defaultdict(float), dict.fromkeys(RATINGS, 0.0)
-    # Real hours since midnight, so a day with a clock change has 23 or 25.
+    # Real hours since the day began, so a day with a clock change has 23 or 25.
     hours = [0.0] * round((end - start) / HOUR)
     for row in db.segments(start, end):
         length = row["end"] - row["start"]
@@ -107,7 +106,7 @@ def open_windows(db, day):
     "seconds" is active time, plus time on another part of the screen or playing sound.
     "playing" lists how long each thing played sound, wherever it was.
     """
-    start, end = day_bounds(day)
+    start, end = db.day_bounds(day)
     names, apps, sites = {}, {}, {}
     playing, in_tabs = defaultdict(float), defaultdict(float)
 
@@ -158,7 +157,7 @@ def open_windows(db, day):
 
 def timeline(db, day):
     """The day in order. Neighbours with the same app and site are one block."""
-    start, end = day_bounds(day)
+    start, end = db.day_bounds(day)
     sorter = Sorter(db)
     blocks = []
     for row in db.segments(start, end):
@@ -201,7 +200,7 @@ def period_bounds(period, day):
 
 def trends(db, period, day, now=None):
     now = time.time() if now is None else now
-    today = date.fromtimestamp(now)
+    today = db.day_of(now)
     first, after = period_bounds(period, day)
     sorter = Sorter(db)
 
@@ -214,7 +213,7 @@ def trends(db, period, day, now=None):
     days, totals = [], defaultdict(float)
     for number in range((after - first).days):
         date_ = first + timedelta(days=number)
-        seconds = usage(*day_bounds(date_))
+        seconds = usage(*db.day_bounds(date_))
         for id, s in seconds.items():
             totals[id] += s
         days.append({
@@ -228,13 +227,13 @@ def trends(db, period, day, now=None):
     before, _ = period_bounds(period, first - timedelta(days=1))
     previous = None
     if began <= before and first <= today:
-        until = day_bounds(first)[0]
+        until = db.day_bounds(first)[0]
         if today < after:
             same_day = before + (today - first)
             if same_day < first:
-                into_day = now - day_bounds(today)[0]
-                until = min(day_bounds(same_day)[0] + into_day, until)
-        previous = usage(day_bounds(before)[0], until)
+                into_day = now - db.day_bounds(today)[0]
+                until = min(db.day_bounds(same_day)[0] + into_day, until)
+        previous = usage(db.day_bounds(before)[0], until)
         for id in previous:
             totals.setdefault(id, 0.0)
     used = [d["total"] for d in days if d["total"]]
@@ -294,7 +293,7 @@ def limits(db, now=None):
     """
     now = time.time() if now is None else now
     rows = db.limits()
-    start = day_bounds(date.fromtimestamp(now))[0]
+    start = db.day_bounds(db.day_of(now))[0]
     end = min(now, float(db.get("confirmed") or 0))
     totals = defaultdict(float)
     if rows and end > start:
@@ -335,6 +334,7 @@ def focus(db, now=None, count=50):
         session = {
             "id": row["id"], "task": row["task"], "start": row["start"], "end": end,
             "planned": row["planned"], "split": split,
+            "today": db.day_of(row["start"]) == db.day_of(now),
         }
         if row["end"] is None and now < planned_end:
             running = session
@@ -349,6 +349,8 @@ def settings(db):
     sites = {s["key"] for s in data["sites"]} | {s["parent"] for s in data["sites"] if s["parent"]}
     return {
         "idle_minutes": float(db.get("idle_seconds")) / 60,
+        "day_start_hour": int(db.get("day_start_hour")),
+        "today": db.day_of().isoformat(),
         "limits": limits(db),
         "categories": data["categories"],
         "apps": [

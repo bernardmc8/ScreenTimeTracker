@@ -3,12 +3,12 @@ import io
 import json
 import time
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
 from screentime.alerts import due
-from screentime.db import Database, day_bounds
+from screentime.db import Database
 from screentime.report import day_summary, export, focus, limits
 from screentime.rules import Segment
 from tests.test_categories import DAY, CategoryCase, at
@@ -60,6 +60,13 @@ class LimitTest(LimitCase):
         self.assertEqual(self.titles(at(tomorrow, 8)), [])
         self.use(tomorrow, 9, 1)
         self.assertEqual(self.titles(at(tomorrow, 9.8)), ["code.exe: 80% of your daily limit"])
+
+    def test_use_after_midnight_counts_towards_the_same_evening(self):
+        self.limit("app", "code.exe", 120)
+        self.use(DAY, 23, 2)
+        self.assertEqual(self.titles(at(DAY, 25)), ["code.exe: daily limit reached"])
+        self.assertEqual(self.titles(at(DAY, 27.9)), [])
+        self.assertEqual(self.used(at(DAY, 28.1)), {"code.exe": 0})
 
     def test_idle_time_never_triggers_an_alert(self):
         self.limit("app", "code.exe", 60)
@@ -141,7 +148,7 @@ class EraseTest(LimitCase):
         return [(r["start"], r["end"], r["exe"] or r["state"]) for r in self.db.segments(0, 1e12)]
 
     def test_one_day_is_removed_and_its_neighbours_are_not(self):
-        start, end = day_bounds(DAY)
+        start, end = self.db.day_bounds(DAY)
         self.add(
             (start - 100, start + 50, "active", "late.exe", "input"),
             (start + 50, end - 50, "active", "only.exe", "input"),
@@ -155,7 +162,7 @@ class EraseTest(LimitCase):
         self.assertEqual(focus(self.db)["sessions"], [])
 
     def test_a_record_longer_than_the_day_is_split(self):
-        start, end = day_bounds(DAY)
+        start, end = self.db.day_bounds(DAY)
         row = Segment(start - 100, end + 100, "paused")
         self.db.save([row], [], 0)
         self.db.erase(DAY)
@@ -218,8 +225,8 @@ class EraseWhileTrackingTest(TrackerCase):
         self.assertEqual({name for name, _ in self.rows()}, {"c.exe"})
 
     def test_deleting_an_old_day_does_not_disturb_the_current_one(self):
-        day = date.fromtimestamp(self.windows.t) - timedelta(days=3)
-        start = day_bounds(day)[0]
+        day = self.db.day_of(self.windows.t) - timedelta(days=3)
+        start = self.db.day_bounds(day)[0]
         self.db.save([Segment(start, start + 60, "active", "old.exe", "input")], [], 0)
 
         def erase():
@@ -259,6 +266,14 @@ class SettingsApiTest(DashboardCase):
         self.assertTrue(data["apps"][0]["never_idle"])
         self.assertEqual(self.post("/api/exclude-site", key="secret.example", on=False)[1]["excluded_sites"], [])
 
+    def test_day_start(self):
+        self.use(DAY, 1, 1)
+        self.assertEqual(self.ask("GET", "/api/settings")[1]["day_start_hour"], 4)
+        self.assertEqual(day_summary(self.db, DAY)["total"], 0)
+        status, data = self.post("/api/day-start", hour=0)
+        self.assertEqual((status, data["day_start_hour"], data["first_day"]), (200, 0, DAY.isoformat()))
+        self.assertEqual(day_summary(self.db, DAY)["total"], 3600)
+
     def test_focus(self):
         status, data = self.post("/api/focus/start", task="  Write   essay ", minutes=25)
         self.assertEqual((status, data["running"]["task"]), (200, "Write essay"))
@@ -275,7 +290,8 @@ class SettingsApiTest(DashboardCase):
     def test_erase(self):
         self.use(DAY, 9, 1)
         self.use(DAY - timedelta(days=1), 9, 1)
-        with mock.patch("screentime.web.date", mock.Mock(wraps=date, today=lambda: DAY)):
+        real = Database.day_of
+        with mock.patch.object(Database, "day_of", lambda db, when=None: DAY if when is None else real(db, when)):
             self.assertEqual(self.post("/api/erase", date=DAY.isoformat())[0], 200)
         self.assertEqual(day_summary(self.db, DAY)["total"], 0)
         self.assertEqual(day_summary(self.db, DAY - timedelta(days=1))["total"], 3600)
@@ -299,6 +315,8 @@ class SettingsApiTest(DashboardCase):
             ("/api/limit", {"kind": "category", "key": 999, "minutes": 5}),
             ("/api/limit", {"kind": ["app"], "key": "code.exe", "minutes": 5}),
             ("/api/limit/delete", {"id": 1}), ("/api/idle", {"minutes": 0}), ("/api/idle", {"minutes": 61}),
+            ("/api/day-start", {}), ("/api/day-start", {"hour": -1}), ("/api/day-start", {"hour": 12}),
+            ("/api/day-start", {"hour": "4"}), ("/api/day-start", {"hour": True}),
             ("/api/app", {"key": "code.exe", "flag": "name", "on": True}),
             ("/api/app", {"key": "code.exe", "flag": "excluded", "on": 1}),
             ("/api/app", {"key": "none.exe", "flag": "excluded", "on": True}),
@@ -312,6 +330,7 @@ class SettingsApiTest(DashboardCase):
             self.assertEqual(other[0], 403, path)
         self.assertEqual(day_summary(self.db, DAY)["total"], 3600)
         self.assertEqual((self.db.limits(), self.db.get("idle_seconds")), ([], "300"))
+        self.assertEqual(self.db.get("day_start_hour"), "4")
         self.assertEqual(self.db.con.execute("SELECT count(*) FROM site").fetchone()[0], before)
 
     def test_export(self):

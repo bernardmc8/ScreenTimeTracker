@@ -118,7 +118,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send_json(200, self._status(db))
         views = {
             "/api/day": self._day,
-            "/api/timeline": lambda db, query: timeline(db, self._date(query)),
+            "/api/timeline": lambda db, query: timeline(db, self._date(db, query)),
             "/api/trends": self._trends,
             "/api/focus": lambda db, query: focus(db),
             "/api/categories": lambda db, query: sorting(db),
@@ -131,12 +131,12 @@ class _Handler(BaseHTTPRequestHandler):
         query = {name: values[0] for name, values in parse_qs(url.query).items()}
         with Database(self.dashboard.folder) as db:
             data = views[url.path](db, query)
-            data |= {"today": date.today().isoformat(), "status": self._status(db)}
+            data |= {"today": db.day_of().isoformat(), "status": self._status(db)}
         self._send_json(200, data)
 
-    def _date(self, query):
+    def _date(self, db, query):
         try:
-            day = date.fromisoformat(query.get("date", date.today().isoformat()))
+            day = date.fromisoformat(query["date"]) if "date" in query else db.day_of()
         except ValueError:
             day = None
         # Windows cannot convert times before 1970, and these leave room for a month around them.
@@ -145,10 +145,10 @@ class _Handler(BaseHTTPRequestHandler):
         return day
 
     def _day(self, db, query):
-        day = self._date(query)
+        day = self._date(db, query)
         return day_summary(db, day) | {
             "open": open_windows(db, day),
-            "limits": limits(db) if day == date.today() else [],
+            "limits": limits(db) if day == db.day_of() else [],
             "extension": {
                 "folder": str(EXTENSION),
                 "seen": {b: float(db.get(f"extension_{b}") or 0) for b in BROWSERS},
@@ -168,7 +168,7 @@ class _Handler(BaseHTTPRequestHandler):
         period = query.get("period", "week")
         if period not in ("week", "month"):
             raise _BadRequest("The period must be week or month")
-        return trends(db, period, self._date(query))
+        return trends(db, period, self._date(db, query))
 
     def _post(self, url):
         # Other websites can send requests here, but not with these origins.
@@ -187,6 +187,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/limit": (self._set_limit, settings),
             "/api/limit/delete": (self._delete_limit, settings),
             "/api/idle": (self._set_idle, settings),
+            "/api/day-start": (self._set_day_start, settings),
             "/api/app": (self._set_app, settings),
             "/api/exclude-site": (self._exclude_site, settings),
             "/api/erase": (self._erase, settings),
@@ -287,6 +288,12 @@ class _Handler(BaseHTTPRequestHandler):
     def _set_idle(self, db, body):
         db.set("idle_seconds", self._minutes(body.get("minutes"), 60) * 60)
 
+    def _set_day_start(self, db, body):
+        hour = body.get("hour")
+        if type(hour) is not int or not 0 <= hour <= 11:
+            raise _BadRequest("A day can start from midnight to 11 AM")
+        db.set("day_start_hour", hour)
+
     def _set_app(self, db, body):
         flag, on = body.get("flag"), body.get("on")
         if flag not in list(APP_FLAGS) or type(on) is not bool:
@@ -304,8 +311,8 @@ class _Handler(BaseHTTPRequestHandler):
             return db.erase()
         if set(body) != {"date"} or not isinstance(body["date"], str):
             raise _BadRequest("Choose what to delete")
-        day = self._date(body)
-        if not first_day(db) <= day <= date.today():
+        day = self._date(db, body)
+        if not first_day(db) <= day <= db.day_of():
             raise _BadRequest("Nothing was recorded on that day")
         db.erase(day)
 
