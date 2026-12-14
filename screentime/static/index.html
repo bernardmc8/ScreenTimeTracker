@@ -65,6 +65,18 @@
     </details>
   </section>
 
+  <section id="open-card">
+    <div id="counted" class="choice" role="group" aria-label="What the lists show">
+      <button value="all" aria-pressed="true">All windows</button>
+      <button value="active" aria-pressed="false">Active only</button>
+    </div>
+    <ul id="open-key" class="key">
+      <li><i class="swatch active"></i>Active</li>
+      <li><i class="swatch open"></i>Also open</li>
+    </ul>
+    <p id="open-note" class="quiet">On another part of your screens, or playing sound. These times overlap, so they can add up to more than your total.</p>
+  </section>
+
   <div class="pair">
   <section>
     <h3>Apps</h3>
@@ -85,9 +97,15 @@
         <li>Turn on <strong>Developer mode</strong>.</li>
         <li>Choose <strong>Load unpacked</strong> and pick this folder:<br><code id="folder"></code></li>
       </ol>
-      <p>The browser will say the extension can read your browsing history, because it has to see the active tab's address. It passes on only the site name, and only to the tracker on this PC.</p>
+      <p>The browser will say the extension can read your browsing history, because it has to see the active tab's address. It passes on only the names of sites that are on screen or playing sound, and only to the tracker on this PC.</p>
     </details>
     <p id="seen" class="quiet"></p>
+  </section>
+
+  <section id="playing-card">
+    <h3>Playing sound</h3>
+    <ol id="playing" class="bars"></ol>
+    <button id="all-playing" hidden></button>
   </section>
 
   <section id="categories-card">
@@ -194,7 +212,7 @@
   <div id="page-settings" hidden>
   <section>
     <h3>Daily limits</h3>
-    <p class="quiet">Windows notifies you at 80% and at 100%. During a full-screen game you hear a sound, and the notification appears when you leave it. Nothing is blocked. A website limit also covers its subdomains.</p>
+    <p class="quiet">Windows notifies you at 80% and at 100%. During a full-screen game you hear a sound, and the notification appears when you leave it. Nothing is blocked. Limits count active time only. A website limit also covers its subdomains.</p>
     <ul id="limits-list" class="lines"></ul>
     <p id="no-limits" class="quiet" hidden>No limits yet.</p>
     <form id="new-limit" class="line">

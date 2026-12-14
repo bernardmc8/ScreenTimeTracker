@@ -103,7 +103,7 @@ button[data-sure] { color: var(--critical) !important; }
 /* Top of the page */
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: 32px; }
-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+h1, .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .tabs a { padding: 4px 0; color: var(--ink-2); text-decoration: none; }
 .tabs a:hover { color: var(--ink); }
@@ -221,7 +221,16 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 .bars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bars .time { color: var(--ink-2); }
 .bars .bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line); }
-.bars .bar i { display: block; min-width: 3px; height: 100%; border-radius: 2px; background: var(--mark); }
+.bars .bar { display: flex; gap: 2px; }
+.bars .bar i { flex: none; min-width: 3px; max-width: 100%; height: 100%; border-radius: 2px; background: var(--mark); }
+.bars .bar i.open { flex-shrink: 1; background: var(--gray); }
+.swatch.active { background: var(--mark); }
+.swatch.open { background: var(--gray); }
+#open-card { display: flow-root; }
+#open-card .choice { margin-top: 0; }
+#open-key { margin-top: 6px; }
+#open-note { max-width: 60ch; margin-top: 8px; font-size: 13px; }
+#open-card + .pair > section:nth-child(-n + 2) { margin-top: 32px; }
 .bars strong { color: var(--ink); font-weight: 400; }
 .bars .over .bar i { background: var(--critical); }
 .bars .over strong { font-weight: 600; }
@@ -330,6 +339,7 @@ h3 + .quiet { max-width: 60ch; margin-bottom: 16px; }
   .tabs { flex: 1; justify-content: space-between; gap: 4px 8px; font-size: 13px; }
   #period { margin-top: 36px; }
   .choice { float: none; width: fit-content; margin: 8px 0; }
+  #open-card .choice { margin: 0 0 16px; }
   .pair { grid-template-columns: 1fr; }
   .total { font-size: 60px; }
   .total small { font-size: 24px; }
@@ -353,5 +363,6 @@ h3 + .quiet { max-width: 60ch; margin-bottom: 16px; }
 }
 @media (forced-colors: active) {
   .hour i, .bars .bar i, .progress i { background: CanvasText; forced-color-adjust: none; }
+  .bars .bar i.open { background: GrayText; }
   .swatch, .day i, #ratings i, .split i, .track i { forced-color-adjust: none; }
 }

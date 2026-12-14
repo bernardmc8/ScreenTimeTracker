@@ -21,7 +21,10 @@ class FakeWindows:
         self.locked = False
         self.playing = {}
         self.mic = set()
+        self.mic_checks = 0
         self.media_checks = 0
+        self.shown = []
+        self.kept_on = False
         self.script = []
         self.stopped = False
 
@@ -54,7 +57,14 @@ class FakeWindows:
         return self.playing
 
     def microphone_users(self):
+        self.mic_checks += 1
         return set(self.mic)
+
+    def visible_windows(self):
+        return list(self.shown)
+
+    def display_kept_on(self):
+        return self.kept_on
 
     # Clock
     def read(self):
@@ -203,10 +213,11 @@ class TrackerTest(TrackerCase):
         self.assertFalse(self.sample(idle=60, playing={"spotify.exe": 0.5}).sound)
         self.assertTrue(self.sample(idle=60, playing={"a.exe": 0.5}).sound)
 
-    def test_media_is_not_checked_while_typing_or_locked(self):
+    def test_sound_and_microphone_are_only_checked_when_needed(self):
         self.sample(idle=5)
+        self.assertEqual((self.windows.media_checks, self.windows.mic_checks), (1, 0))
         self.sample(idle=60, locked=True)
-        self.assertEqual(self.windows.media_checks, 0)
+        self.assertEqual((self.windows.media_checks, self.windows.mic_checks), (1, 0))
 
     def test_sound_errors_are_treated_as_silence(self):
         with self.assertLogs("screentime.tracker", "WARNING"):

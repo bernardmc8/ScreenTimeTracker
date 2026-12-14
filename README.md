@@ -1,6 +1,7 @@
 # Screen Time Tracker
 
-Records which app or website is in front of you on this PC and shows where the time went.
+Records which app or website you use on this PC, what else is open on your displays, and what
+plays sound. It shows where the time went.
 Everything stays on this PC. It needs Windows and Python 3.11 or newer, and nothing else.
 
 ## Start
@@ -18,13 +19,28 @@ shortcut, and load the extension again.
 
 ## What counts
 
-- Time goes to the window in front, and only while you are active.
+- Your total, categories, ratings, limits, Trends and Timeline use active time: the window in
+  front, and only while you are active.
 - Activity is keyboard or mouse input, at least 10 seconds of sound from the app in front, or
   microphone use.
 - After 5 minutes without activity, counting ends at the last activity. You can change the
   5 minutes in Settings.
 - Counting always stops after 3 hours without keyboard or mouse input.
-- A website is part of its browser's time, so no minute counts twice.
+- A website is part of its browser's time, so no minute of active time counts twice.
+- If a video plays on screen and you do not touch the keyboard or mouse for a minute, the video
+  gets the time, even if another window is in front. Music does not do this.
+
+### All windows
+
+The Apps and Websites lists on Today also show what was open at the same time. These times overlap,
+so they can add up to more than your total. **Active only** hides them.
+
+- A window is open when at least a third of it can be seen on any display.
+- Anything that plays sound for at least 10 seconds counts too, also when it is minimized or in
+  another tab. **Playing sound** lists it by itself, which shows how long you listened to music.
+- Discord reports the whole PC's sound as its own, so its sound only counts during a call.
+- This stops when you are away, so music in an empty room does not count.
+- A browser window's website is known once that window has been in front with the extension on.
 
 If a controller game or music software is undercounted, turn on **Never idle** for it in Settings.
 
@@ -73,7 +89,7 @@ Run these in this folder. They are optional, because the dashboard covers most o
 | `rules.py` | Decides what counts. It never touches Windows or the database. |
 | `tracker.py` | Reads Windows once a second and saves what the rules decide |
 | `winapi.py` | Calls to Windows |
-| `sites.py` | Matches extension reports to the window in front |
+| `sites.py` | Matches extension reports to the browser windows |
 | `db.py` | Database, upgrades, backups and deletion |
 | `defaults.py` | Starting categories and how common apps and sites are sorted |
 | `report.py` | Totals for every page and command |

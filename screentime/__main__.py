@@ -105,6 +105,8 @@ def probe(args):
         playing = ", ".join(f"{k} {v:.3f}" for k, v in winapi.playing_apps().items())
         print(
             f"{datetime.now():%H:%M:%S}  front: {winapi.front_app(winapi.front_window())[0]}"
+            f" | on screen: {', '.join(str(winapi.front_app(w)[0]) for w in winapi.visible_windows())}"
+            f" | display kept on: {'yes' if winapi.display_kept_on() else 'no'}"
             f" | no input: {winapi.idle_seconds():.0f}s"
             f" | sound: {playing or 'none'}"
             f" | microphone: {', '.join(sorted(winapi.microphone_users())) or 'none'}",

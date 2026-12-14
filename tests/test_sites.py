@@ -13,7 +13,7 @@ from screentime import __main__ as commands, db as db_module, sites as sites_mod
 from screentime.db import Database
 from screentime.report import day_summary
 from screentime.rules import Segment
-from screentime.sites import EXTENSION, SiteReports, clean_host, covered, extension_id
+from screentime.sites import EXTENSION, SiteReports, Tab, clean_host, covered, extension_id
 from tests.test_rules import Simulation
 from tests.test_tracker import TrackerCase
 from tests.test_web import DashboardCase
@@ -172,7 +172,9 @@ class TrackerSiteTest(TrackerCase):
 
     def make(self):
         tracker = super().make()
-        tracker._sites = mock.Mock(current=lambda window, exe: self.site.get(window))
+        tracker._sites = mock.Mock(
+            current=lambda window, exe: self.site.get(window), audible=lambda: set()
+        )
         return tracker
 
     def run_chrome(self, *steps):
@@ -207,10 +209,26 @@ class ExtensionApiTest(DashboardCase):
 
     def test_report_is_cleaned_and_recorded(self):
         self.assertEqual(self.report(), 200)
-        self.dashboard.sites.record.assert_called_once_with("p", "chrome", "a.com")
+        self.dashboard.sites.record.assert_called_once_with("p", "chrome", "a.com", None, [])
         seen = self.ask("GET", "/api/day")[1]["extension"]["seen"]
         self.assertGreater(seen["chrome"], 0)
         self.assertEqual(seen["edge"], 0)
+
+    def test_other_windows_and_tabs_are_cleaned_and_recorded(self):
+        tab = {"window": 7, "site": "www.B.com", "active": True, "audible": False}
+        self.assertEqual(self.report(window=7, tabs=[tab]), 200)
+        self.dashboard.sites.record.assert_called_once_with(
+            "p", "chrome", "a.com", 7, [Tab(7, "b.com", True, False)]
+        )
+
+    def test_bad_tabs_are_refused(self):
+        tab = {"window": 7, "site": "b.com", "active": True, "audible": False}
+        for tabs in ("b.com", {}, ["b.com"], [None], [tab | {"window": "7"}], [tab | {"window": True}],
+                     [tab | {"site": "https://b.com/page"}], [tab | {"site": None}],
+                     [tab | {"active": 1}], [tab | {"audible": None}], [tab, {}]):
+            self.assertEqual(self.report(tabs=tabs), 400, tabs)
+        self.assertEqual(self.report(window="7"), 400)
+        self.dashboard.sites.record.assert_not_called()
 
     def test_only_our_extension_can_report(self):
         for origin in (self.origin, "chrome-extension://" + "a" * 32, "https://evil.example"):

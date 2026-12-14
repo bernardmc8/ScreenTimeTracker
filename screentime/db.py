@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .defaults import COLORS, HOSTS, app_category, starting_sql
-from .rules import ACTIVE, NOT_RUNNING
+from .rules import ACTIVE, NOT_RUNNING, OPEN
 
 log = logging.getLogger(__name__)
 
@@ -77,7 +77,28 @@ MIGRATIONS = [
     );
     CREATE UNIQUE INDEX focus_one_running ON focus((end IS NULL)) WHERE end IS NULL;
     """,
+    # What was open besides the active time. A browser has rows of its own, without a site,
+    # and its websites have theirs, so never add the two up.
+    """
+    CREATE TABLE alongside (
+        id INTEGER PRIMARY KEY,
+        start REAL NOT NULL,
+        end REAL NOT NULL,
+        app_id INTEGER NOT NULL REFERENCES app(id),
+        site_id INTEGER REFERENCES site(id),
+        place TEXT NOT NULL CHECK (place IN ('front', 'screen', 'hidden')),
+        playing INTEGER NOT NULL,
+        CHECK (end >= start),
+        CHECK (place = 'screen' OR playing)
+    );
+    CREATE INDEX alongside_start ON alongside(start);
+    CREATE INDEX alongside_end ON alongside(end);
+    CREATE INDEX alongside_site ON alongside(site_id);
+    """,
 ]
+
+# The tables with recorded time, and their columns besides id, start and end.
+RECORDS = {"segment": "state, app_id, via, site_id", "alongside": "app_id, site_id, place, playing"}
 
 BACKUPS_KEPT = 7
 DEFAULTS = {"idle_seconds": "300", "cap_seconds": "10800", "paused_until": "0", "erased": "0"}
@@ -190,7 +211,7 @@ class Database:
         """Sites that were visited or excluded, not those only listed with a category."""
         return self.con.execute(
             "SELECT * FROM site WHERE excluded=1 OR host=? OR id IN (SELECT site_id FROM segment)"
-            " ORDER BY host", (also,)
+            " OR id IN (SELECT site_id FROM alongside) ORDER BY host", (also,)
         ).fetchall()
 
     def excluded_sites(self):
@@ -308,28 +329,31 @@ class Database:
         try:
             # Keep the parts of a record before and after the day. The later part keeps the
             # row, because the running tracker may still be extending it.
-            self.con.execute(
-                """INSERT INTO segment (start, end, state, app_id, via, site_id)
-                   SELECT start, :a, state, app_id, via, site_id FROM segment
-                   WHERE start < :a AND end > :b""", {"a": start, "b": end},
-            )
-            self.con.execute(
-                "UPDATE segment SET start=:b WHERE start < :b AND end > :b", {"b": end}
-            )
-            self.con.execute(
-                "UPDATE segment SET end=:a WHERE start < :a AND end > :a AND end <= :b",
-                {"a": start, "b": end},
-            )
-            self.con.execute("DELETE FROM segment WHERE start >= ? AND end <= ?", (start, end))
+            for table, columns in RECORDS.items():
+                self.con.execute(
+                    f"""INSERT INTO {table} (start, end, {columns})
+                        SELECT start, :a, {columns} FROM {table}
+                        WHERE start < :a AND end > :b""", {"a": start, "b": end},
+                )
+                self.con.execute(
+                    f"UPDATE {table} SET start=:b WHERE start < :b AND end > :b", {"b": end}
+                )
+                self.con.execute(
+                    f"UPDATE {table} SET end=:a WHERE start < :a AND end > :a AND end <= :b",
+                    {"a": start, "b": end},
+                )
+                self.con.execute(f"DELETE FROM {table} WHERE start >= ? AND end <= ?", (start, end))
             self.con.execute("DELETE FROM focus WHERE start >= ? AND start < ?", (start, end))
             self.con.execute(
                 """DELETE FROM app WHERE never_idle + ignore_mic + excluded = 0
                    AND id NOT IN (SELECT app_id FROM segment WHERE app_id IS NOT NULL)
+                   AND id NOT IN (SELECT app_id FROM alongside)
                    AND id NOT IN (SELECT app_id FROM daily_limit WHERE app_id IS NOT NULL)"""
             )
             unused = self.con.execute(
                 """SELECT id, host FROM site WHERE excluded = 0
                    AND id NOT IN (SELECT site_id FROM segment WHERE site_id IS NOT NULL)
+                   AND id NOT IN (SELECT site_id FROM alongside WHERE site_id IS NOT NULL)
                    AND id NOT IN (SELECT site_id FROM daily_limit WHERE site_id IS NOT NULL)"""
             ).fetchall()
             # The sites the app came with say nothing about what was visited.
@@ -380,19 +404,23 @@ class Database:
             new_ids = []
             for seg in deleted:
                 if seg.id is not None:
-                    self.con.execute("DELETE FROM segment WHERE id=?", (seg.id,))
+                    table = "alongside" if seg.state == OPEN else "segment"
+                    self.con.execute(f"DELETE FROM {table} WHERE id=?", (seg.id,))
             for seg in changed:
                 if seg.id is not None:
-                    self.con.execute("UPDATE segment SET end=? WHERE id=?", (seg.end, seg.id))
+                    table = "alongside" if seg.state == OPEN else "segment"
+                    self.con.execute(f"UPDATE {table} SET end=? WHERE id=?", (seg.end, seg.id))
                     continue
                 app_id = site_id = None
-                if seg.state == ACTIVE:
+                if seg.state in (ACTIVE, OPEN):
                     app_id = self.app_id(seg.app, name_for(seg.app))
                     site_id = self.site_id(seg.site) if seg.site else None
+                table, values = "segment", (seg.state, app_id, seg.via, site_id)
+                if seg.state == OPEN:
+                    table, values = "alongside", (app_id, site_id, seg.place, int(seg.playing))
                 cursor = self.con.execute(
-                    "INSERT INTO segment (start, end, state, app_id, via, site_id)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
-                    (seg.start, seg.end, seg.state, app_id, seg.via, site_id),
+                    f"INSERT INTO {table} (start, end, {RECORDS[table]}) VALUES (?, ?, ?, ?, ?, ?)",
+                    (seg.start, seg.end, *values),
                 )
                 new_ids.append((seg, cursor.lastrowid))
             self.set("confirmed", confirmed)
@@ -410,10 +438,10 @@ class Database:
         if confirmed is None:
             return
         at = float(confirmed)
-        in_use = "state IN ('active', 'excluded')"
         self.con.execute("BEGIN IMMEDIATE")
-        self.con.execute(f"DELETE FROM segment WHERE {in_use} AND start >= ?", (at,))
-        self.con.execute(f"UPDATE segment SET end=? WHERE {in_use} AND end > ?", (at, at))
+        for table, which in (("segment", "state IN ('active', 'excluded')"), ("alongside", "1")):
+            self.con.execute(f"DELETE FROM {table} WHERE {which} AND start >= ?", (at,))
+            self.con.execute(f"UPDATE {table} SET end=? WHERE {which} AND end > ?", (at, at))
         self.con.execute("COMMIT")
 
     def recover(self, now=None):
@@ -434,6 +462,16 @@ class Database:
                       a.exe, a.name, w.host AS site
                FROM segment s LEFT JOIN app a ON a.id = s.app_id
                LEFT JOIN site w ON w.id = s.site_id
+               WHERE s.end > :a AND s.start < :b ORDER BY s.start, s.id""",
+            {"a": start, "b": end},
+        ).fetchall()
+
+    def alongside(self, start, end):
+        """What was open besides the active time in the period, clipped to it."""
+        return self.con.execute(
+            """SELECT max(s.start, :a) AS start, min(s.end, :b) AS end, s.place, s.playing,
+                      a.exe, a.name, w.host AS site
+               FROM alongside s JOIN app a ON a.id = s.app_id LEFT JOIN site w ON w.id = s.site_id
                WHERE s.end > :a AND s.start < :b ORDER BY s.start, s.id""",
             {"a": start, "b": end},
         ).fetchall()

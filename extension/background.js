@@ -1,10 +1,11 @@
-// Tells the Screen Time Tracker on this PC which website is in front.
-// Only the host name is sent, such as "youtube.com": never the page, its title or its
+// Tells the Screen Time Tracker on this PC which website is in front, which ones the other
+// browser windows show, and which ones play sound. Only the host name is sent, such as "youtube.com": never the page, its title or its
 // address. Nothing is sent anywhere else, and private windows are not visible here.
 
 const PORTS = [48620, 48621, 48622];
 const APP_ID = "screentime-tracker";
 const RETRY_MS = 10_000;
+const MOST_TABS = 30;
 
 const browser = navigator.userAgentData?.brands.some((b) => b.brand === "Microsoft Edge")
   ? "edge" : "chrome";
@@ -23,17 +24,36 @@ async function profileId() {
   return profile;
 }
 
-async function currentSite() {
+function siteOf(tab) {
+  if (!tab?.url || tab.incognito) return null;
+  const url = new URL(tab.url);
+  return /^https?:$/.test(url.protocol) ? url.hostname : null;
+}
+
+// The tab that each window shows, and every tab that plays sound.
+async function openTabs() {
+  const shown = await chrome.tabs.query({ active: true });
+  const playing = await chrome.tabs.query({ audible: true, muted: false });
+  const tabs = new Map([...playing, ...shown].map((tab) => [tab.id, tab]));
+  return [...tabs.values()].filter(siteOf).slice(0, MOST_TABS).map((tab) => ({
+    window: tab.windowId,
+    site: siteOf(tab),
+    active: tab.active,
+    audible: Boolean(tab.audible && !tab.mutedInfo?.muted),
+  }));
+}
+
+// The window in front and its site, which is null for pages such as the new tab page.
+async function current() {
+  const nothing = { window: null, site: null };
   // Two independent checks that a window this extension may see is in front. When a
   // private window is, the last focus event said "none".
   front ??= (await chrome.storage.session.get("front")).front;
-  if (front === false) return null;
+  if (front === false) return nothing;
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (!tab?.url || tab.incognito) return null;
+  if (!tab || tab.incognito) return nothing;
   const window = await chrome.windows.get(tab.windowId);
-  if (!window.focused) return null;
-  const url = new URL(tab.url);
-  return /^https?:$/.test(url.protocol) ? url.hostname : null;
+  return window.focused ? { window: window.id, site: siteOf(tab) } : nothing;
 }
 
 // Make sure it is the tracker that is listening before telling it anything.
@@ -61,11 +81,12 @@ async function send() {
     }
   }
   const profile = await profileId();
-  const site = await currentSite(); // read last, so it is as fresh as possible
+  const tabs = await openTabs();
+  const { window, site } = await current(); // read last, so it is as fresh as possible
   try {
     const response = await fetch(`http://127.0.0.1:${port}/api/site`, {
       method: "POST",
-      body: JSON.stringify({ profile, browser, site }),
+      body: JSON.stringify({ profile, browser, site, window, tabs }),
       signal: AbortSignal.timeout(2000),
     });
     if (!response.ok) port = null;
@@ -94,6 +115,7 @@ chrome.tabs.onActivated.addListener(report);
 chrome.tabs.onRemoved.addListener(report);
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
   if (tab.active && (change.url || change.status === "complete")) report();
+  else if ("audible" in change || "mutedInfo" in change) report();
 });
 chrome.windows.onFocusChanged.addListener((id) => {
   front = id !== chrome.windows.WINDOW_ID_NONE;

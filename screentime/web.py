@@ -15,9 +15,10 @@ from urllib.parse import parse_qs, urlsplit
 from .db import APP_FLAGS, Database
 from .defaults import RATINGS
 from .report import (
-    day_summary, export, first_day, focus, limits, settings, sorting, timeline, trends,
+    day_summary, export, first_day, focus, limits, open_windows, settings, sorting, timeline,
+    trends,
 )
-from .sites import BROWSERS, EXTENSION, SiteReports, clean_host, extension_id
+from .sites import BROWSERS, EXTENSION, SiteReports, Tab, clean_host, extension_id
 
 log = logging.getLogger(__name__)
 
@@ -146,6 +147,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _day(self, db, query):
         day = self._date(query)
         return day_summary(db, day) | {
+            "open": open_windows(db, day),
             "limits": limits(db) if day == date.today() else [],
             "extension": {
                 "folder": str(EXTENSION),
@@ -167,6 +169,7 @@ class _Handler(BaseHTTPRequestHandler):
         if period not in ("week", "month"):
             raise _BadRequest("The period must be week or month")
         return trends(db, period, self._date(query))
+
     def _post(self, url):
         # Other websites can send requests here, but not with these origins.
         origin = f"http://{self.dashboard.host}"
@@ -339,9 +342,23 @@ class _Handler(BaseHTTPRequestHandler):
             host = clean_host(host) if isinstance(host, str) else None
             if not host:
                 raise _BadRequest("Not a valid site")
-        self.dashboard.sites.record(profile, browser, host)
+        number, tabs = body.get("window"), body.get("tabs", [])
+        if not (number is None or type(number) is int) or not isinstance(tabs, list):
+            raise _BadRequest("Not a valid report")
+        self.dashboard.sites.record(profile, browser, host, number, [self._tab(t) for t in tabs])
         self.dashboard.extension_seen(browser)
         self._send_json(200, {"app": APP_ID})
+
+    @staticmethod
+    def _tab(tab):
+        window, host, active, audible = (
+            tab.get(k) if isinstance(tab, dict) else None
+            for k in ("window", "site", "active", "audible")
+        )
+        host = clean_host(host) if isinstance(host, str) else None
+        if type(window) is not int or not host or not type(active) is type(audible) is bool:
+            raise _BadRequest("Not a valid tab")
+        return Tab(window, host, active, audible)
 
     def _status(self, db):
         until = float(db.get("paused_until"))
@@ -353,7 +370,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _body(self):
         try:
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 <= length <= 10_000:
+            if not 0 <= length <= 20_000:
                 raise ValueError
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):

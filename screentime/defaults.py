@@ -56,6 +56,21 @@ SITES = {
     7: "store.steampowered.com steamcommunity.com roblox.com chess.com lichess.org itch.io",
 }
 
+# These open a sound channel only to listen, for a visualiser or an overlay.
+LISTENERS = {
+    "rainmeter.exe", "wallpaper32.exe", "wallpaper64.exe", "nvidia overlay.exe", "nvcontainer.exe",
+    "overwolf.exe", "obs64.exe", "voicemod.exe", "audiodg.exe",
+}
+# These report the sound of the whole PC as their own, so it only counts during a call.
+CALL_ONLY = {"discord.exe", "discordptb.exe", "discordcanary.exe"}
+# Playing music in a window does not show that anyone is there, unlike a video.
+MUSIC = {
+    "spotify.exe", "applemusic.exe", "itunes.exe", "tidal.exe", "deezer.exe", "foobar2000.exe",
+    "musicbee.exe", "winamp.exe", "amazon music.exe", "youtube music.exe",
+    "open.spotify.com", "music.youtube.com", "soundcloud.com", "music.apple.com",
+    "music.amazon.com", "listen.tidal.com", "tidal.com", "deezer.com", "pandora.com",
+}
+
 HOSTS = {host for text in SITES.values() for host in text.split()}
 _PATTERNS = [(p.strip(), id) for id, text in APPS.items() for p in text.split("|")]
 

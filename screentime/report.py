@@ -1,7 +1,8 @@
 """Totals for days, weeks, months, limits and focus sessions, for the dashboard and commands.
 
 Every view adds up the same segments. A website is part of its browser's time, so each
-second belongs to one app and one category.
+second belongs to one app and one category. Only open_windows() also counts what was open at
+the same time, so its times can add up to more than the total.
 """
 
 import time
@@ -10,7 +11,7 @@ from datetime import date, datetime, timedelta
 
 from .db import day_bounds
 from .defaults import NEUTRAL, RATINGS
-from .rules import ACTIVE, AWAY, LOCKED
+from .rules import ACTIVE, AWAY, FRONT, LOCKED
 
 HOUR = 3600
 UNCATEGORIZED = {"id": None, "name": "Uncategorized", "rating": NEUTRAL, "slot": None}
@@ -97,6 +98,61 @@ def day_summary(db, day):
         "ratings": ratings,
         "gaps": dict(sorted(gaps.items(), key=lambda g: -g[1])),
         "hours": [{"start": start + i * HOUR, "seconds": s} for i, s in enumerate(hours)],
+    }
+
+
+def open_windows(db, day):
+    """Each app and website with its active time, and the time it was open in all.
+
+    "seconds" is active time, plus time on another part of the screen or playing sound.
+    "playing" lists how long each thing played sound, wherever it was.
+    """
+    start, end = day_bounds(day)
+    names, apps, sites = {}, {}, {}
+    playing, in_tabs = defaultdict(float), defaultdict(float)
+
+    def add(found, key, active, seconds):
+        item = found.setdefault(key, {"active": 0.0, "seconds": 0.0})
+        item["active"] += active
+        item["seconds"] += seconds
+
+    for row in db.segments(start, end):
+        if row["state"] == ACTIVE:
+            names[row["exe"]] = row["name"]
+            length = row["end"] - row["start"]
+            add(apps, row["exe"], length, length)
+            if row["site"]:
+                # The same site can be active in one browser and on screen in another.
+                add(sites, (row["site"], row["exe"]), length, length)
+    for row in db.alongside(start, end):
+        names[row["exe"]] = row["name"]
+        length = row["end"] - row["start"]
+        key = (row["site"], row["exe"])
+        if row["place"] != FRONT:
+            add(sites if row["site"] else apps, key if row["site"] else row["exe"], 0.0, length)
+        if row["playing"]:
+            playing[key] += length
+            if row["site"]:
+                in_tabs[row["exe"]] += length
+    by_host = {}
+    for (host, _), item in sites.items():
+        add(by_host, host, item["active"], item["seconds"])
+    sounds = defaultdict(float)
+    for (host, exe), seconds in playing.items():
+        if not host:
+            # What is left of a browser's sound after its websites.
+            seconds -= in_tabs[exe]
+            if in_tabs[exe] and seconds < 60:
+                continue
+        sounds[host or names[exe]] += seconds
+
+    def listed(items):
+        return sorted(items, key=lambda i: -i["seconds"])
+
+    return {
+        "apps": listed({"exe": exe, "name": names[exe]} | item for exe, item in apps.items()),
+        "sites": listed({"host": host} | item for host, item in by_host.items()),
+        "playing": listed({"name": n, "seconds": s} for n, s in sounds.items() if s > 0),
     }
 
 
@@ -314,14 +370,19 @@ def export(db):
 
     sorter = Sorter(db)
     yield ("start", "end", "seconds", "state", "app", "program", "website", "category", "rating",
-           "counted through")
-    for row in db.segments(0, 1e12):
+           "counted through", "playing sound")
+    # These overlap the active time. A browser's own rows have no website.
+    places = {"front": "also: in front", "screen": "also: on screen", "hidden": "also: in background"}
+    rows = [dict(r) | {"playing": 0} for r in db.segments(0, 1e12)]
+    rows += [dict(r) | {"state": places[r["place"]], "via": None} for r in db.alongside(0, 1e12)]
+    for row in sorted(rows, key=lambda r: r["start"]):
         category = {"name": "", "rating": ""}
-        if row["state"] == ACTIVE:
+        if row["exe"]:
             category = sorter.category(row["exe"], row["site"])
         yield (
             *(datetime.fromtimestamp(row[k]).astimezone().isoformat(" ", "seconds")
               for k in ("start", "end")),
             round(row["end"] - row["start"], 1), row["state"], safe(row["name"]), safe(row["exe"]),
             safe(row["site"]), safe(category["name"]), category["rating"], row["via"] or "",
+            "yes" if row["playing"] else "",
         )

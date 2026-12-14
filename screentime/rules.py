@@ -6,9 +6,13 @@ be tested with made-up samples.
 Segments never overlap. Each is either in use ("active", "excluded") or a gap
 ("away", "locked", "paused", "not_running"). Time after the last sign of activity
 is provisional: it is cut off again if the user turns out to have been away.
+
+Other windows on screen and programs playing sound are recorded next to the active time.
+These records overlap each other, but never lie outside it.
 """
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 ACTIVE = "active"
 EXCLUDED = "excluded"  # in use, but the app's name is not recorded
@@ -17,11 +21,44 @@ LOCKED = "locked"  # locked or asleep
 PAUSED = "paused"
 NOT_RUNNING = "not_running"
 IN_USE = (ACTIVE, EXCLUDED)
+OPEN = "open"  # the state of records in the alongside table
+
+FRONT = "front"
+SCREEN = "screen"  # visible, but another window is in front
+HIDDEN = "hidden"  # minimized, covered or in the tray; only recorded while playing sound
 
 SOUND_MIN_SECONDS = 10  # shorter sounds are notification chimes
 SOUND_DIP_SECONDS = 3  # pauses between words do not restart the 10 seconds
+SOUND_HOLD_SECONDS = 10  # silence between songs does not split a record
 SLEEP_MIN_SECONDS = 2
 STALL_SECONDS = 60  # no samples for this long without sleep = not running
+
+
+class Open(NamedTuple):
+    """An app (site is None) or a website that is open besides the active time."""
+    app: str
+    site: str | None
+    place: str  # FRONT, SCREEN or HIDDEN
+    playing: bool
+
+
+class Hearing:
+    """Turns moments of sound into steady playing, without chimes and short silences."""
+
+    def __init__(self):
+        self._heard = {}  # what: [since, last heard]
+
+    def update(self, t, sounding):
+        for what in sounding:
+            since, last = self._heard.get(what, (t, t))
+            playing = last - since >= SOUND_MIN_SECONDS
+            if not 0 <= t - last <= (SOUND_HOLD_SECONDS if playing else SOUND_DIP_SECONDS):
+                since = t
+            self._heard[what] = (since, t)
+        self._heard = {
+            k: v for k, v in self._heard.items() if 0 <= t - v[1] <= SOUND_HOLD_SECONDS
+        }
+        return {k for k, (since, last) in self._heard.items() if last - since >= SOUND_MIN_SECONDS}
 
 
 @dataclass
@@ -38,6 +75,7 @@ class Sample:
     never_idle: bool = False
     slept: float = 0.0  # seconds asleep since the previous sample
     clock_changed: bool = False
+    others: frozenset[Open] = frozenset()
 
 
 @dataclass(eq=False)
@@ -48,6 +86,8 @@ class Segment:
     app: str | None = None
     via: str | None = None  # input, sound, microphone or never_idle
     site: str | None = None
+    place: str | None = None  # only for OPEN
+    playing: bool = False  # only for OPEN
     id: int | None = None  # set once stored
 
     @property
@@ -63,6 +103,7 @@ class Engine:
         self.confirmed = 0.0  # in-use time after this moment is provisional
         self.changed: list[Segment] = []
         self.deleted: list[Segment] = []
+        self._others: dict[Open, Segment] = {}  # open at the last sample
         self._tail: list[Segment] = []  # segments that may still be cut
         self._t: float | None = None
         self._floor = 0.0  # cuts never reach back past this moment
@@ -78,7 +119,7 @@ class Engine:
         if self._t is None or s.clock_changed:
             self._reset_activity()
             self.current = None
-            self._tail = []
+            self._others, self._tail = {}, []
             self._floor = s.t
         elif s.slept >= SLEEP_MIN_SECONDS:
             self._interrupt(LOCKED, s.t)
@@ -99,6 +140,8 @@ class Engine:
         else:
             key = (ACTIVE, s.app, self._via(s), s.site)
         key += (None,) * (4 - len(key))
+        # Before any cut below, so that it applies to these too.
+        self._step_others(s.others if key[0] == ACTIVE else (), s.t)
 
         cur = self.current
         if cur and cur.key == key:
@@ -115,8 +158,21 @@ class Engine:
                 if cur.state not in IN_USE:
                     self._floor = self.confirmed = s.t
             self._open(Segment(start, s.t, *key))
-        self._tail = [x for x in self._tail if x is self.current or x.end > self.confirmed]
+        still_open = {id(self.current), *map(id, self._others.values())}
+        self._tail = [x for x in self._tail if id(x) in still_open or x.end > self.confirmed]
         self._t = s.t
+
+    def _step_others(self, others, t):
+        for seg in self._others.values():
+            seg.end = t
+            self._touch(seg)
+        self._others = {k: seg for k, seg in self._others.items() if k in others}
+        for other in others:
+            if other not in self._others:
+                seg = Segment(t, t, OPEN, other.app, None, other.site, other.place, other.playing)
+                self._others[other] = seg
+                self._tail.append(seg)
+                self._touch(seg)
 
     def forget(self):
         """Start afresh at the next sample, because what was recorded has been deleted."""
@@ -158,6 +214,7 @@ class Engine:
     def _interrupt(self, reason, t):
         """Record the time since the previous sample, when nothing was watching."""
         cur = self.current
+        self._others = {}  # they end at the previous sample
         if cur.state in (reason, PAUSED):
             cur.end = t
             self._touch(cur)

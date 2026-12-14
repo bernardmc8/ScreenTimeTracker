@@ -7,6 +7,32 @@ import { limitText } from "./settings.js";
 const TOP = 8;
 const showAll = new Set(); // lists shown in full
 let hours = [];
+let latest;
+let allWindows = localStorage.getItem("windows") !== "active";
+
+for (const button of $("counted").children) {
+  button.addEventListener("click", () => {
+    allWindows = button.value === "all";
+    localStorage.setItem("windows", button.value);
+    drawWindows(latest);
+  });
+}
+
+function drawWindows(data) {
+  latest = data;
+  const { apps, sites, playing } = data.open;
+  for (const button of $("counted").children) {
+    button.setAttribute("aria-pressed", String((button.value === "all") === allWindows));
+  }
+  $("open-card").hidden = !apps.length;
+  $("open-key").hidden = $("open-note").hidden = !allWindows;
+  const chosen = (items) => (allWindows ? items : items.filter((i) => i.active)
+    .map((i) => ({ ...i, seconds: i.active })).sort((a, b) => b.seconds - a.seconds));
+  drawBars("apps", chosen(apps).map((a) => ({ ...a, detail: `${a.name} (${a.exe})` })), "apps");
+  drawBars("sites", chosen(sites).map((s) => ({ ...s, name: s.host, detail: s.host })), "websites");
+  $("playing-card").hidden = !allWindows || !playing.length;
+  drawBars("playing", playing.map((p) => ({ ...p, detail: p.name })), "sounds");
+}
 
 const replaceHours = explore($("hours"), (column) => {
   const hour = hours[[...$("hours").children].indexOf(column)];
@@ -71,14 +97,23 @@ function drawBars(id, items, noun) {
   $(id).replaceChildren(...(all ? items : items.slice(0, TOP)).map((item) => {
     const row = element("li");
     const bar = element("div", "bar");
-    bar.append(element("i"));
-    bar.firstChild.style.width = `${(item.seconds / longest) * 100}%`;
+    const active = item.active ?? item.seconds;
+    bar.append(element("i"), element("i", "open"));
+    bar.firstChild.style.width = `${(active / longest) * 100}%`;
+    bar.lastChild.style.width = `${((item.seconds - active) / longest) * 100}%`;
+    bar.firstChild.hidden = !active;
+    bar.lastChild.hidden = item.seconds - active < 1;
     const name = element("span", "name", item.name);
     name.title = item.detail;
+    if (!bar.lastChild.hidden) {
+      row.title = `${duration(active)} active, ${duration(item.seconds - active)} also open`;
+      bar.append(element("span", "unseen", row.title));
+    }
     row.append(name, element("span", "time", duration(item.seconds)), bar);
     return row;
   }));
-  $(`no-${id}`).hidden = items.length > 0;
+  const empty = $(`no-${id}`);
+  if (empty) empty.hidden = items.length > 0;
   const button = $(`all-${id}`);
   button.hidden = items.length <= TOP;
   button.textContent = all ? "Show fewer" : `Show all ${items.length} ${noun}`;
@@ -126,8 +161,7 @@ export default {
         element("span", "time", duration(category.seconds)));
       return row;
     }));
-    drawBars("apps", data.apps.map((a) => ({ ...a, detail: `${a.name} (${a.exe})` })), "apps");
-    drawBars("sites", data.sites.map((s) => ({ ...s, name: s.host, detail: s.host })), "websites");
+    drawWindows(data);
     drawExtension(data.extension);
     const gaps = Object.entries(data.gaps);
     $("gaps-card").hidden = !gaps.length;

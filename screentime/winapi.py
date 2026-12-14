@@ -1,4 +1,4 @@
-"""Reads what Windows knows: front app, last input, lock, sleep, sound, microphone.
+"""Reads what Windows knows: front app, windows on screen, last input, lock, sleep, sound, microphone.
 
 Uses ctypes only. Window titles, typed text and audio content are never read; sound
 is a loudness number per program.
@@ -11,6 +11,8 @@ import winreg
 from ctypes import wintypes as W
 
 user32 = C.WinDLL("user32", use_last_error=True)
+dwmapi = C.WinDLL("dwmapi")
+powrprof = C.WinDLL("powrprof")
 kernel32 = C.WinDLL("kernel32", use_last_error=True)
 wtsapi32 = C.WinDLL("wtsapi32", use_last_error=True)
 version = C.WinDLL("version", use_last_error=True)
@@ -39,6 +41,22 @@ ENUMPROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
 _GetForegroundWindow = _declare(user32.GetForegroundWindow, W.HWND)
 _GetWindowPid = _declare(user32.GetWindowThreadProcessId, W.DWORD, W.HWND, C.POINTER(W.DWORD))
 _EnumChildWindows = _declare(user32.EnumChildWindows, W.BOOL, W.HWND, ENUMPROC, W.LPARAM)
+_EnumWindows = _declare(user32.EnumWindows, W.BOOL, ENUMPROC, W.LPARAM)
+_IsWindowVisible = _declare(user32.IsWindowVisible, W.BOOL, W.HWND)
+_IsIconic = _declare(user32.IsIconic, W.BOOL, W.HWND)
+_GetWindowLong = _declare(user32.GetWindowLongW, W.LONG, W.HWND, C.c_int)
+_GetClassName = _declare(user32.GetClassNameW, C.c_int, W.HWND, W.LPWSTR, C.c_int)
+MONITORPROC = C.WINFUNCTYPE(W.BOOL, W.HANDLE, W.HDC, C.POINTER(W.RECT), W.LPARAM)
+_EnumDisplayMonitors = _declare(
+    user32.EnumDisplayMonitors, W.BOOL, W.HDC, C.c_void_p, MONITORPROC, W.LPARAM
+)
+_SetDpiContext = _declare(user32.SetThreadDpiAwarenessContext, C.c_void_p, C.c_void_p)
+_WindowAttribute = _declare(
+    dwmapi.DwmGetWindowAttribute, C.c_long, W.HWND, W.DWORD, C.c_void_p, W.DWORD
+)
+_PowerInformation = _declare(
+    powrprof.CallNtPowerInformation, C.c_long, C.c_int, C.c_void_p, W.ULONG, C.c_void_p, W.ULONG
+)
 _GetLastInputInfo = _declare(user32.GetLastInputInfo, W.BOOL, C.POINTER(LASTINPUTINFO))
 _GetTickCount = _declare(kernel32.GetTickCount, W.DWORD)
 _GetTickCount64 = _declare(kernel32.GetTickCount64, C.c_ulonglong)
@@ -170,6 +188,84 @@ def front_app(window):
         if inner:
             exe, path = process_exe(inner[0])
     return exe, path
+
+
+# Windows on screen
+
+_DESKTOP = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")
+_CLICK_THROUGH, _TOOL, _TASKBAR, _NO_FOCUS = 0x20, 0x80, 0x40000, 0x08000000
+VISIBLE_SHARE = 1 / 3
+
+
+def _minus(rect, hole):
+    """The parts of a (left, top, right, bottom) rectangle outside another."""
+    left, top, right, bottom = rect
+    a, b, c, d = max(left, hole[0]), max(top, hole[1]), min(right, hole[2]), min(bottom, hole[3])
+    if a >= c or b >= d:
+        return [rect]
+    parts = (left, top, right, b), (left, d, right, bottom), (left, b, a, d), (c, b, right, d)
+    return [p for p in parts if p[0] < p[2] and p[1] < p[3]]
+
+
+def uncovered(windows, screens):
+    """The windows that are visible for at least a third. Both are from front to back."""
+    result, above = [], []
+    for window, rect in windows:
+        parts = [
+            (max(rect[0], s[0]), max(rect[1], s[1]), min(rect[2], s[2]), min(rect[3], s[3]))
+            for s in screens
+        ]
+        parts = [p for p in parts if p[0] < p[2] and p[1] < p[3]]
+        for hole in above:
+            parts = [piece for part in parts for piece in _minus(part, hole)]
+        seen = sum((p[2] - p[0]) * (p[3] - p[1]) for p in parts)
+        if seen and seen >= VISIBLE_SHARE * (rect[2] - rect[0]) * (rect[3] - rect[1]):
+            result.append(window)
+        above.append(rect)
+    return result
+
+
+def visible_windows():
+    """Ordinary windows that can be seen on any display, from front to back."""
+    windows, screens = [], []
+
+    def screen(_monitor, _dc, rect, _):
+        screens.append((rect[0].left, rect[0].top, rect[0].right, rect[0].bottom))
+        return True
+
+    def visit(window, _):
+        if not _IsWindowVisible(window) or _IsIconic(window):
+            return True
+        style = _GetWindowLong(window, -20)  # GWL_EXSTYLE
+        # Leaves out overlays, desktop widgets and tooltips.
+        if style & (_CLICK_THROUGH | _NO_FOCUS) or style & _TOOL and not style & _TASKBAR:
+            return True
+        cloaked, rect, name = W.DWORD(), W.RECT(), C.create_unicode_buffer(64)
+        _WindowAttribute(window, 14, C.byref(cloaked), 4)  # on another desktop, or suspended
+        if cloaked.value or _WindowAttribute(window, 9, C.byref(rect), C.sizeof(rect)):
+            return True
+        _GetClassName(window, name, 64)
+        if name.value not in _DESKTOP and min(rect.right - rect.left, rect.bottom - rect.top) >= 100:
+            windows.append((window, (rect.left, rect.top, rect.right, rect.bottom)))
+        return True
+
+    # Real pixels everywhere, also when the displays have different scaling.
+    before = _SetDpiContext(C.c_void_p(-4))
+    try:
+        _EnumDisplayMonitors(None, None, MONITORPROC(screen), 0)
+        _EnumWindows(ENUMPROC(visit), 0)
+    finally:
+        if before:
+            _SetDpiContext(before)
+    return uncovered(windows, screens)
+
+
+def display_kept_on():
+    """True if a program, such as a video player, asks Windows to keep the display on."""
+    state = W.ULONG()
+    if _PowerInformation(16, None, 0, C.byref(state), 4):  # SystemExecutionState
+        return False
+    return bool(state.value & 2)  # ES_DISPLAY_REQUIRED
 
 
 def display_name(path):
