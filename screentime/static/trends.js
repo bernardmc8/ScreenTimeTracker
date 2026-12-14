@@ -1,5 +1,5 @@
 import {
-  $, RATINGS, color, duration, element, explore, formatDay, hideTip, mark, moveDay, showTip, swatch,
+  $, RATINGS, color, drawTotal, duration, element, explore, formatDay, hideTip, mark, moveDay, showTip, swatch,
   tableRow,
 } from "./common.js";
 
@@ -85,7 +85,7 @@ export default {
 
   draw(data) {
     shown = data;
-    $("trends-total").textContent = duration(data.total);
+    drawTotal("trends-total", data.total);
     const before = data.under_way
       ? `the same point last ${data.period}` : `the ${data.period} before`;
     $("trends-change").textContent = data.previous === null

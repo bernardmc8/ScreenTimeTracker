@@ -58,7 +58,7 @@ function drawApps() {
   const search = $("app-search").value.trim().toLowerCase();
   const found = shown.apps.filter((a) => a.name.toLowerCase().includes(search) || a.key.includes(search));
   $("app-settings").replaceChildren(...found.slice(0, LIMIT).map((app) => {
-    const row = element("li");
+    const row = element("li", "flags");
     const name = element("span", "name", app.name);
     name.title = app.key;
     row.append(name, ...Object.entries(FLAGS).map(([flag, text]) => {
@@ -69,7 +69,8 @@ function drawApps() {
       box.checked = app[flag];
       box.setAttribute("aria-label", `${text}: ${app.name}`);
       box.onchange = () => save("/api/app", { key: app.key, flag, on: box.checked });
-      label.append(box, ` ${text}`);
+      label.title = text;
+      label.append(box, element("span", "", text));
       return label;
     }));
     return row;

@@ -1,5 +1,5 @@
 import {
-  $, REASONS, RATINGS, clock, dayName, duration, element, explore, hourName, mark, moveDay, showTip,
+  $, REASONS, RATINGS, clock, dayName, drawTotal, duration, element, explore, hourName, mark, moveDay, showTip,
   tableRow,
 } from "./common.js";
 
@@ -82,7 +82,7 @@ export default {
 
   draw(data) {
     shown = data;
-    $("timeline-total").textContent = duration(data.total);
+    drawTotal("timeline-total", data.total);
     $("timeline-switches").textContent = data.total
       ? `${data.switches} ${data.switches === 1 ? "switch" : "switches"} between apps or websites · Longest without one: ${duration(data.longest)}`
       : "";

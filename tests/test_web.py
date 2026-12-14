@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from datetime import date, datetime, timedelta
+from html.parser import HTMLParser
 from unittest import mock
 
 from screentime import report
@@ -80,6 +81,35 @@ class DashboardCase(Base):
         if "json" in response.headers["Content-Type"]:
             content = json.loads(content)
         return response.status, content, response.headers
+
+
+class Outline(HTMLParser):
+    """Checks that every tag is closed, and notes which element each page is in."""
+
+    def __init__(self):
+        super().__init__()
+        self.open = []
+        self.pages = {}
+
+    def handle_starttag(self, tag, attrs):
+        name = dict(attrs).get("id") or ""
+        if name.startswith("page-"):
+            self.pages[name] = self.open[-1]
+        if tag not in ("meta", "link", "input", "br"):
+            self.open.append(tag)
+
+    def handle_endtag(self, tag):
+        if not self.open or self.open.pop() != tag:
+            raise AssertionError(f"</{tag}> on line {self.getpos()[0]} closes the wrong element")
+
+
+class MarkupTest(unittest.TestCase):
+    def test_no_page_is_inside_another(self):
+        outline = Outline()
+        outline.feed((STATIC / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(outline.open, [])
+        self.assertEqual(outline.pages, dict.fromkeys(
+            ("page-today", "page-trends", "page-timeline", "page-focus", "page-settings", "page-categories"), "main"))
 
 
 class DashboardTest(DashboardCase):

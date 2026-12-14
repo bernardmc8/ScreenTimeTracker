@@ -24,6 +24,13 @@ export function duration(seconds) {
   return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+// The large number at the top of a page, with small units.
+export function drawTotal(id, seconds) {
+  const parts = duration(seconds).match(/[\d]+|[^\d]+/g);
+  $(id).replaceChildren(...parts.map((part) => (/\d/.test(part) ? part : element("small", "", part.trim()))));
+  $(id).setAttribute("aria-label", duration(seconds));
+}
+
 export const clock = (seconds, options) => new Date(seconds * 1000).toLocaleTimeString([], options);
 export const hourName = (start) => clock(start, { hour: "numeric" });
 

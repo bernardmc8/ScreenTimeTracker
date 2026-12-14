@@ -1,5 +1,5 @@
 import {
-  $, REASONS, RATINGS, dayName, duration, element, explore, hourName, mark, moveDay, showTip, swatch,
+  $, REASONS, RATINGS, dayName, drawTotal, duration, element, explore, hourName, mark, moveDay, showTip, swatch,
   tableRow,
 } from "./common.js";
 import { limitText } from "./settings.js";
@@ -113,7 +113,8 @@ export default {
   }),
 
   draw(data) {
-    $("total").textContent = duration(data.total);
+    drawTotal("total", data.total);
+    $("categories-card").hidden = !data.total;
     const busiest = data.hours.reduce((a, b) => (b.seconds > a.seconds ? b : a));
     $("busiest").textContent = busiest.seconds ? `Busiest hour: ${hourName(busiest.start)}` : "";
     drawLimits(data.limits);

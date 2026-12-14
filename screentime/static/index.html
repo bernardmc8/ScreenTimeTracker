@@ -12,6 +12,14 @@
 <body>
 <header>
   <h1>Screen time</h1>
+  <nav class="tabs" aria-label="Pages">
+    <a id="tab-today" href="#today">Today</a>
+    <a id="tab-trends" href="#trends">Trends</a>
+    <a id="tab-timeline" href="#timeline">Timeline</a>
+    <a id="tab-focus" href="#focus">Focus</a>
+    <a id="tab-categories" href="#categories">Categories</a>
+    <a id="tab-settings" href="#settings">Settings</a>
+  </nav>
   <div class="status">
     <span id="status" role="status"></span>
     <button id="pause-15">Pause 15 min</button>
@@ -20,37 +28,32 @@
   </div>
 </header>
 
-<nav class="tabs" aria-label="Pages">
-  <a id="tab-today" href="#today">Today</a>
-  <a id="tab-trends" href="#trends">Trends</a>
-  <a id="tab-timeline" href="#timeline">Timeline</a>
-  <a id="tab-focus" href="#focus">Focus</a>
-  <a id="tab-categories" href="#categories">Categories</a>
-  <a id="tab-settings" href="#settings">Settings</a>
-</nav>
-
 <main>
   <p id="problem" role="alert" hidden></p>
 
   <nav id="period" aria-label="Period" hidden>
+    <h2 id="day"></h2>
     <button id="previous" aria-label="Previous day">‹</button>
     <button id="next" aria-label="Next day">›</button>
-    <h2 id="day"></h2>
     <button id="go-today" hidden>Back to today</button>
   </nav>
 
   <div id="page-today" hidden>
   <section class="hero" aria-label="Total screen time">
     <p id="total" class="total"></p>
-    <p id="busiest"></p>
+    <p id="busiest" class="quiet"></p>
+    <div id="ratings-card">
+      <div id="ratings" aria-hidden="true"></div>
+      <ul id="ratings-key" class="key"></ul>
+    </div>
   </section>
 
-  <section class="card" id="limits-card" hidden>
+  <section id="limits-card" hidden>
     <h3>Daily limits</h3>
     <ul id="limits" class="bars"></ul>
   </section>
 
-  <section class="card">
+  <section>
     <h3>Minutes per hour</h3>
     <div class="chart">
       <div class="axis" aria-hidden="true"><span>60</span><span>30</span><span>0</span></div>
@@ -62,21 +65,15 @@
     </details>
   </section>
 
-  <section class="card" id="ratings-card">
-    <h3>Categories</h3>
-    <div id="ratings" aria-hidden="true"></div>
-    <ul id="ratings-key" class="key"></ul>
-    <ul id="day-categories" class="categories"></ul>
-  </section>
-
-  <section class="card">
+  <div class="pair">
+  <section>
     <h3>Apps</h3>
     <ol id="apps" class="bars"></ol>
     <p id="no-apps" class="quiet" hidden>No screen time was recorded on this day.</p>
     <button id="all-apps" hidden></button>
   </section>
 
-  <section class="card" id="sites-card">
+  <section id="sites-card">
     <h3>Websites</h3>
     <ol id="sites" class="bars"></ol>
     <p id="no-sites" class="quiet" hidden>No websites were recorded on this day.</p>
@@ -93,10 +90,16 @@
     <p id="seen" class="quiet"></p>
   </section>
 
-  <section class="card" id="gaps-card">
+  <section id="categories-card">
+    <h3>Categories</h3>
+    <ul id="day-categories" class="categories"></ul>
+  </section>
+
+  <section id="gaps-card">
     <h3>Not counted</h3>
     <dl id="gaps"></dl>
   </section>
+  </div>
   </div>
 
   <div id="page-trends" hidden>
@@ -109,7 +112,7 @@
     <p id="trends-change" class="quiet"></p>
     <p id="trends-average" class="quiet"></p>
   </section>
-  <section class="card">
+  <section>
     <h3>Hours per day</h3>
     <div class="chart">
       <div id="days-axis" class="axis" aria-hidden="true"></div>
@@ -128,8 +131,8 @@
     <p id="timeline-total" class="total"></p>
     <p id="timeline-switches" class="quiet"></p>
   </section>
-  <p id="no-timeline" class="card quiet" hidden>No screen time was recorded on this day.</p>
-  <section class="card" id="timeline-card">
+  <p id="no-timeline" class="quiet" hidden>No screen time was recorded on this day.</p>
+  <section id="timeline-card">
     <h3>Hour by hour</h3>
     <ul class="key">
       <li><i class="swatch" data-rating="productive"></i>Productive</li>
@@ -150,7 +153,7 @@
   </div>
 
   <div id="page-focus" hidden>
-  <section class="card" aria-label="Timer">
+  <section aria-label="Timer">
     <form id="focus-form">
       <label class="field">What will you work on?
         <input id="focus-name" maxlength="80" placeholder="Optional">
@@ -174,7 +177,7 @@
       <button id="focus-stop">Stop early</button>
     </div>
   </section>
-  <section class="card">
+  <section>
     <h3>Past sessions</h3>
     <ul class="key">
       <li><i class="swatch" data-rating="productive"></i>Productive</li>
@@ -189,7 +192,7 @@
   </div>
 
   <div id="page-settings" hidden>
-  <section class="card">
+  <section>
     <h3>Daily limits</h3>
     <p class="quiet">Windows notifies you at 80% and at 100%. During a full-screen game you hear a sound, and the notification appears when you leave it. Nothing is blocked. A website limit also covers its subdomains.</p>
     <ul id="limits-list" class="lines"></ul>
@@ -200,11 +203,11 @@
       <button>Add</button>
     </form>
   </section>
-  <section class="card">
+  <section>
     <h3>Counting</h3>
     <label class="line">Stop counting after <input id="idle" type="number" min="1" max="60"> minutes without activity</label>
   </section>
-  <section class="card">
+  <section>
     <h3>Apps</h3>
     <dl class="help">
       <dt>Never idle</dt><dd>Keeps counting while the app is in front, for up to 3 hours without keyboard or mouse. For controller games and music software.</dd>
@@ -212,10 +215,12 @@
       <dt>Exclude</dt><dd>From now on, the name of the app and its time are not recorded.</dd>
     </dl>
     <input id="app-search" type="search" aria-label="Search apps" placeholder="Search">
+    <div class="flags flag-head" aria-hidden="true"><span></span><span>Never idle</span><span>Ignore mic</span><span>Exclude</span></div>
     <ul id="app-settings" class="lines"></ul>
     <p id="app-settings-note" class="quiet" hidden></p>
   </section>
-  <section class="card">
+  <div class="pair">
+  <section>
     <h3>Excluded websites</h3>
     <p class="quiet">From now on, these websites and their subdomains are not recorded.</p>
     <ul id="excluded-sites" class="lines"></ul>
@@ -224,7 +229,7 @@
       <button>Exclude</button>
     </form>
   </section>
-  <section class="card">
+  <section>
     <h3>Your data</h3>
     <p><a href="/api/export.csv" download>Download all activity as a CSV file</a></p>
     <p class="quiet">Deleting cannot be undone. It also clears the backups and the focus sessions of that time. Your settings, categories and limits stay.</p>
@@ -236,9 +241,10 @@
     <p id="erase-done" role="status"></p>
   </section>
   </div>
+  </div>
 
   <div id="page-categories" hidden>
-  <section class="card">
+  <section>
     <h3>Categories</h3>
     <p class="quiet">Changes also apply to past days.</p>
     <ul id="category-list"></ul>
@@ -248,7 +254,7 @@
       <button>Add</button>
     </form>
   </section>
-  <section class="card">
+  <section>
     <h3>Sort apps and websites</h3>
     <div class="filters">
       <input id="search" type="search" aria-label="Search apps and websites" placeholder="Search">
