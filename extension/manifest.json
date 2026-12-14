@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Screen Time Tracker",
+  "version": "1.0",
+  "description": "Tells the Screen Time Tracker on this PC which website is in front. Sends the site name only.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn7BJxcikfy7NbAaGC2Dx3yIKwB0EyZWDxE9jFgUYPPkCzumJE9kxfE6OBLp1v2/BKXrR6SyFQqeu9RUe6nzvP5r6cfPdicjOks0gHNSE1WpttR7JhgttP17WprtatuZ2xa2XLiMKVuj2pcdTLETIl2oF2iWQLd6BgFtoMmc2g4pX/spqQi/jXGz6CRBuXRW5gNX0lcDWGpOZCdsB4DpqgDgVDJD3uxt3Bw6PPacLb7aBbBUOuRlzONHzDB5bh6GSZvc+f+AxOFvTjDJ96hUmcUZMDZgmsDDeX4jbwIDboa+WqVfj9Vqplu7u+QkpOgzSdl/jAbkNCH1CN29GjwnF1QIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "tabs",
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "incognito": "not_allowed",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

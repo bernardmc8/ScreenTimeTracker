@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Screen time</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23257de0'/%3E%3Cpath d='M16 7v9l6 4' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <h1>Screen time</h1>
+  <div class="status">
+    <span id="status" role="status"></span>
+    <button id="pause-15">Pause 15 min</button>
+    <button id="pause">Pause</button>
+    <button id="resume" hidden>Resume</button>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Pages">
+  <a id="tab-today" href="#today">Today</a>
+  <a id="tab-trends" href="#trends">Trends</a>
+  <a id="tab-timeline" href="#timeline">Timeline</a>
+  <a id="tab-focus" href="#focus">Focus</a>
+  <a id="tab-categories" href="#categories">Categories</a>
+  <a id="tab-settings" href="#settings">Settings</a>
+</nav>
+
+<main>
+  <p id="problem" role="alert" hidden></p>
+
+  <nav id="period" aria-label="Period" hidden>
+    <button id="previous" aria-label="Previous day">‹</button>
+    <button id="next" aria-label="Next day">›</button>
+    <h2 id="day"></h2>
+    <button id="go-today" hidden>Back to today</button>
+  </nav>
+
+  <div id="page-today" hidden>
+  <section class="hero" aria-label="Total screen time">
+    <p id="total" class="total"></p>
+    <p id="busiest"></p>
+  </section>
+
+  <section class="card" id="limits-card" hidden>
+    <h3>Daily limits</h3>
+    <ul id="limits" class="bars"></ul>
+  </section>
+
+  <section class="card">
+    <h3>Minutes per hour</h3>
+    <div class="chart">
+      <div class="axis" aria-hidden="true"><span>60</span><span>30</span><span>0</span></div>
+      <div id="hours" role="group" aria-label="Minutes of screen time in each hour. Use the arrow keys to move between hours."></div>
+    </div>
+    <details>
+      <summary>Show as a table</summary>
+      <table><thead><tr><th>Hour</th><th>Time</th></tr></thead><tbody id="hours-table"></tbody></table>
+    </details>
+  </section>
+
+  <section class="card" id="ratings-card">
+    <h3>Categories</h3>
+    <div id="ratings" aria-hidden="true"></div>
+    <ul id="ratings-key" class="key"></ul>
+    <ul id="day-categories" class="categories"></ul>
+  </section>
+
+  <section class="card">
+    <h3>Apps</h3>
+    <ol id="apps" class="bars"></ol>
+    <p id="no-apps" class="quiet" hidden>No screen time was recorded on this day.</p>
+    <button id="all-apps" hidden></button>
+  </section>
+
+  <section class="card" id="sites-card">
+    <h3>Websites</h3>
+    <ol id="sites" class="bars"></ol>
+    <p id="no-sites" class="quiet" hidden>No websites were recorded on this day.</p>
+    <button id="all-sites" hidden></button>
+    <details id="setup">
+      <summary>Set up the browser extension</summary>
+      <ol>
+        <li>In Chrome, open <code>chrome://extensions</code>. In Edge, open <code>edge://extensions</code>.</li>
+        <li>Turn on <strong>Developer mode</strong>.</li>
+        <li>Choose <strong>Load unpacked</strong> and pick this folder:<br><code id="folder"></code></li>
+      </ol>
+      <p>The browser will say the extension can read your browsing history, because it has to see the active tab's address. It passes on only the site name, and only to the tracker on this PC.</p>
+    </details>
+    <p id="seen" class="quiet"></p>
+  </section>
+
+  <section class="card" id="gaps-card">
+    <h3>Not counted</h3>
+    <dl id="gaps"></dl>
+  </section>
+  </div>
+
+  <div id="page-trends" hidden>
+  <div id="periods" class="choice" role="group" aria-label="Length">
+    <button value="week" aria-pressed="true">Week</button>
+    <button value="month" aria-pressed="false">Month</button>
+  </div>
+  <section class="hero" aria-label="Total screen time">
+    <p id="trends-total" class="total"></p>
+    <p id="trends-change" class="quiet"></p>
+    <p id="trends-average" class="quiet"></p>
+  </section>
+  <section class="card">
+    <h3>Hours per day</h3>
+    <div class="chart">
+      <div id="days-axis" class="axis" aria-hidden="true"></div>
+      <div id="days" role="group" aria-label="Screen time on each day by category. Use the arrow keys to move between days."></div>
+    </div>
+    <ul id="trends-categories" class="categories"></ul>
+    <details>
+      <summary>Show as a table</summary>
+      <div class="scroll"><table><thead id="trends-head"></thead><tbody id="trends-table"></tbody></table></div>
+    </details>
+  </section>
+  </div>
+
+  <div id="page-timeline" hidden>
+  <section class="hero" aria-label="Total screen time">
+    <p id="timeline-total" class="total"></p>
+    <p id="timeline-switches" class="quiet"></p>
+  </section>
+  <p id="no-timeline" class="card quiet" hidden>No screen time was recorded on this day.</p>
+  <section class="card" id="timeline-card">
+    <h3>Hour by hour</h3>
+    <ul class="key">
+      <li><i class="swatch" data-rating="productive"></i>Productive</li>
+      <li><i class="swatch" data-rating="neutral"></i>Neutral</li>
+      <li><i class="swatch" data-rating="distracting"></i>Distracting</li>
+      <li><i class="swatch" data-rating="none"></i>Not counted</li>
+    </ul>
+    <div class="minutes" aria-hidden="true"><span>:00</span><span>:15</span><span>:30</span><span>:45</span></div>
+    <div id="rows" role="group" aria-label="What was in front during each hour. Use the arrow keys to move between blocks."></div>
+    <details id="timeline-details">
+      <summary>Show as a table</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Start</th><th>End</th><th>Length</th><th>App or website</th><th>Category</th></tr></thead>
+        <tbody id="timeline-table"></tbody>
+      </table></div>
+    </details>
+  </section>
+  </div>
+
+  <div id="page-focus" hidden>
+  <section class="card" aria-label="Timer">
+    <form id="focus-form">
+      <label class="field">What will you work on?
+        <input id="focus-name" maxlength="80" placeholder="Optional">
+      </label>
+      <div class="line">
+        <label class="line"><input id="focus-minutes" type="number" min="1" max="480" value="25" required> minutes</label>
+        <span id="focus-lengths" class="line" role="group" aria-label="Common lengths">
+          <button type="button" value="25">25</button>
+          <button type="button" value="50">50</button>
+          <button type="button" value="90">90</button>
+        </span>
+        <button class="main">Start</button>
+      </div>
+    </form>
+    <div id="focus-running" hidden>
+      <h3 id="focus-task"></h3>
+      <p id="focus-left" class="total" role="timer"></p>
+      <div class="progress" aria-hidden="true"><i id="focus-progress"></i></div>
+      <p id="focus-until" class="quiet"></p>
+      <p id="focus-so-far" class="quiet"></p>
+      <button id="focus-stop">Stop early</button>
+    </div>
+  </section>
+  <section class="card">
+    <h3>Past sessions</h3>
+    <ul class="key">
+      <li><i class="swatch" data-rating="productive"></i>Productive</li>
+      <li><i class="swatch" data-rating="neutral"></i>Neutral</li>
+      <li><i class="swatch" data-rating="distracting"></i>Distracting</li>
+      <li><i class="swatch" data-rating="away"></i>Away</li>
+      <li><i class="swatch" data-rating="untracked"></i>Untracked</li>
+    </ul>
+    <ul id="sessions"></ul>
+    <p id="no-sessions" class="quiet" hidden>No sessions yet.</p>
+  </section>
+  </div>
+
+  <div id="page-settings" hidden>
+  <section class="card">
+    <h3>Daily limits</h3>
+    <p class="quiet">Windows notifies you at 80% and at 100%. During a full-screen game you hear a sound, and the notification appears when you leave it. Nothing is blocked. A website limit also covers its subdomains.</p>
+    <ul id="limits-list" class="lines"></ul>
+    <p id="no-limits" class="quiet" hidden>No limits yet.</p>
+    <form id="new-limit" class="line">
+      <select id="limit-target" aria-label="What to limit" required></select>
+      <label class="line"><input id="limit-minutes" type="number" min="1" max="1440" value="60" required aria-label="Minutes a day"> min a day</label>
+      <button>Add</button>
+    </form>
+  </section>
+  <section class="card">
+    <h3>Counting</h3>
+    <label class="line">Stop counting after <input id="idle" type="number" min="1" max="60"> minutes without activity</label>
+  </section>
+  <section class="card">
+    <h3>Apps</h3>
+    <dl class="help">
+      <dt>Never idle</dt><dd>Keeps counting while the app is in front, for up to 3 hours without keyboard or mouse. For controller games and music software.</dd>
+      <dt>Ignore microphone</dt><dd>For voice tools that keep the microphone open all day.</dd>
+      <dt>Exclude</dt><dd>From now on, the name of the app and its time are not recorded.</dd>
+    </dl>
+    <input id="app-search" type="search" aria-label="Search apps" placeholder="Search">
+    <ul id="app-settings" class="lines"></ul>
+    <p id="app-settings-note" class="quiet" hidden></p>
+  </section>
+  <section class="card">
+    <h3>Excluded websites</h3>
+    <p class="quiet">From now on, these websites and their subdomains are not recorded.</p>
+    <ul id="excluded-sites" class="lines"></ul>
+    <form id="new-excluded" class="line">
+      <input id="excluded-name" aria-label="Website to exclude" placeholder="example.com" maxlength="253" required>
+      <button>Exclude</button>
+    </form>
+  </section>
+  <section class="card">
+    <h3>Your data</h3>
+    <p><a href="/api/export.csv" download>Download all activity as a CSV file</a></p>
+    <p class="quiet">Deleting cannot be undone. It also clears the backups and the focus sessions of that time. Your settings, categories and limits stay.</p>
+    <div class="line">
+      <input id="erase-date" type="date" aria-label="Day to delete">
+      <button id="erase-day">Delete this day</button>
+      <button id="erase-all">Delete all history</button>
+    </div>
+    <p id="erase-done" role="status"></p>
+  </section>
+  </div>
+
+  <div id="page-categories" hidden>
+  <section class="card">
+    <h3>Categories</h3>
+    <p class="quiet">Changes also apply to past days.</p>
+    <ul id="category-list"></ul>
+    <form id="new-category">
+      <input id="new-name" aria-label="New category" placeholder="New category" maxlength="40" required>
+      <select id="new-rating" aria-label="Rating"></select>
+      <button>Add</button>
+    </form>
+  </section>
+  <section class="card">
+    <h3>Sort apps and websites</h3>
+    <div class="filters">
+      <input id="search" type="search" aria-label="Search apps and websites" placeholder="Search">
+      <label><input id="unsorted" type="checkbox"> Only those without a category</label>
+    </div>
+    <h4>Apps</h4>
+    <ul id="sort-apps" class="sort"></ul>
+    <p id="sort-apps-note" class="quiet" hidden></p>
+    <h4>Websites</h4>
+    <ul id="sort-sites" class="sort"></ul>
+    <p id="sort-sites-note" class="quiet" hidden></p>
+  </section>
+  </div>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+</body>
+</html>

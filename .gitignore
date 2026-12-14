@@ -1,0 +1,13 @@
+# Your recorded activity, its backups and the log
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+screen-time-*.csv
+
+# Made by Python
+__pycache__/
+
+# Holds paths that are only right on this PC
+*.lnk
