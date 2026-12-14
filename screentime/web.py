@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import quests
 from .db import APP_FLAGS, Database
 from .defaults import RATINGS
 from .report import (
@@ -30,7 +31,8 @@ FILES = {
     "/app.css": ("app.css", "text/css; charset=utf-8"),
 } | {
     f"/{name}.js": (f"{name}.js", "text/javascript; charset=utf-8")
-    for name in ("app", "common", "today", "trends", "timeline", "focus", "categories", "settings")
+    for name in ("app", "common", "today", "trends", "timeline", "focus", "garden", "categories",
+                 "settings")
 }
 
 
@@ -93,6 +95,10 @@ class _Handler(BaseHTTPRequestHandler):
         self._answer(self._get)
 
     def do_POST(self):
+        # Read it even if the request is refused: closing with unread data can lose the answer.
+        length = self.headers.get("Content-Length", "0")
+        fits = length.isdecimal() and int(length) <= 20_000
+        self._content = self.rfile.read(int(length)) if fits else None
         self._answer(self._post)
 
     def _answer(self, respond):
@@ -121,6 +127,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/timeline": lambda db, query: timeline(db, self._date(db, query)),
             "/api/trends": self._trends,
             "/api/focus": lambda db, query: focus(db),
+            "/api/garden": lambda db, query: quests.month_view(db, self._date(db, query)),
             "/api/categories": lambda db, query: sorting(db),
             "/api/settings": lambda db, query: settings(db),
         }
@@ -148,6 +155,7 @@ class _Handler(BaseHTTPRequestHandler):
         day = self._date(db, query)
         return day_summary(db, day) | {
             "open": open_windows(db, day),
+            "garden": quests.day_view(db, day),
             "limits": limits(db) if day == db.day_of() else [],
             "extension": {
                 "folder": str(EXTENSION),
@@ -188,6 +196,8 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/limit/delete": (self._delete_limit, settings),
             "/api/idle": (self._set_idle, settings),
             "/api/day-start": (self._set_day_start, settings),
+            "/api/quests": (self._set_quests, settings),
+            "/api/quests/swap": (self._swap_quest, lambda db: {}),
             "/api/app": (self._set_app, settings),
             "/api/exclude-site": (self._exclude_site, settings),
             "/api/erase": (self._erase, settings),
@@ -294,6 +304,16 @@ class _Handler(BaseHTTPRequestHandler):
             raise _BadRequest("A day can start from midnight to 11 AM")
         db.set("day_start_hour", hour)
 
+    def _set_quests(self, db, body):
+        if type(body.get("on")) is not bool:
+            raise _BadRequest("Not a valid setting")
+        db.set("quests", int(body["on"]))
+
+    def _swap_quest(self, db, body):
+        if not quests.is_on(db) or body.get("kind") not in list(quests.KINDS) \
+                or not quests.swap(db, body["kind"]):
+            raise _BadRequest("That quest cannot be swapped. You can swap one a day, until it is done.")
+
     def _set_app(self, db, body):
         flag, on = body.get("flag"), body.get("on")
         if flag not in list(APP_FLAGS) or type(on) is not bool:
@@ -376,10 +396,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _body(self):
         try:
-            length = int(self.headers.get("Content-Length", 0))
-            if not 0 <= length <= 20_000:
+            if self._content is None:
                 raise ValueError
-            body = json.loads(self.rfile.read(length) or b"{}")
+            body = json.loads(self._content or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
             return body

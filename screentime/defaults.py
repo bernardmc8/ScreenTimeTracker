@@ -5,6 +5,9 @@ from fnmatch import fnmatchcase
 PRODUCTIVE, NEUTRAL, DISTRACTING = RATINGS = ("productive", "neutral", "distracting")
 COLORS = 8  # colour slots in the charts; categories without one are gray
 
+# CATEGORIES, APPS and SITES are part of migration 3, so they stay as they are. Migration 6
+# renames "Video & music" to "Video" and moves what is in MUSIC to a category of its own.
+
 # id, name, rating, colour slot
 CATEGORIES = [
     (1, "Work", PRODUCTIVE, 1),
@@ -63,7 +66,9 @@ LISTENERS = {
 }
 # These report the sound of the whole PC as their own, so it only counts during a call.
 CALL_ONLY = {"discord.exe", "discordptb.exe", "discordcanary.exe"}
-# Playing music in a window does not show that anyone is there, unlike a video.
+# Playing music in a window does not show that anyone is there, unlike a video. It never counts
+# against a quest either. Part of migration 6.
+MUSIC_CATEGORY = 100  # out of the way of categories that were added before it
 MUSIC = {
     "spotify.exe", "applemusic.exe", "itunes.exe", "tidal.exe", "deezer.exe", "foobar2000.exe",
     "musicbee.exe", "winamp.exe", "amazon music.exe", "youtube music.exe",
@@ -72,17 +77,23 @@ MUSIC = {
 }
 
 HOSTS = {host for text in SITES.values() for host in text.split()}
+HOSTS |= {name for name in MUSIC if not name.endswith(".exe")}
 _PATTERNS = [(p.strip(), id) for id, text in APPS.items() for p in text.split("|")]
 
 
 def app_category(exe):
     """The starting category id for a program, or None."""
+    if exe in MUSIC:
+        return MUSIC_CATEGORY
     return next((id for pattern, id in _PATTERNS if fnmatchcase(exe, pattern)), None)
+
+
+def quote(value):
+    return "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"
 
 
 def starting_sql():
     """Adds the categories and sorts what is already stored. Part of migration 3."""
-    quote = lambda v: "NULL" if v is None else "'" + str(v).replace("'", "''") + "'"
     lines = [
         f"INSERT INTO category VALUES ({id}, {quote(name)}, {quote(rating)}, {quote(slot)});"
         for id, name, rating, slot in CATEGORIES
@@ -92,5 +103,32 @@ def starting_sql():
         f"INSERT INTO site (host, category_id) VALUES ({quote(host)}, {id})"
         " ON CONFLICT(host) DO UPDATE SET category_id=excluded.category_id;"
         for id, text in SITES.items() for host in text.split()
+    ]
+    return "\n".join(lines)
+
+
+def music_sql():
+    """Splits music from video. Apps and sites that were sorted differently stay where they are.
+
+    Nothing changes if there already is a category called Music.
+    """
+    apps = ", ".join(quote(n) for n in sorted(MUSIC) if n.endswith(".exe"))
+    hosts = sorted(n for n in MUSIC if not n.endswith(".exe"))
+    made = f"EXISTS (SELECT 1 FROM category WHERE id={MUSIC_CATEGORY})"
+    lines = [
+        f"""INSERT INTO category (id, name, rating, slot)
+            SELECT {MUSIC_CATEGORY}, 'Music', 'neutral',
+                   CASE WHEN EXISTS (SELECT 1 FROM category WHERE slot=8) THEN NULL ELSE 8 END
+            WHERE NOT EXISTS (SELECT 1 FROM category WHERE name='Music');""",
+        f"""UPDATE category SET name='Video' WHERE id=6 AND name='Video & music' AND {made}
+            AND NOT EXISTS (SELECT 1 FROM category WHERE name='Video');""",
+        f"""UPDATE app SET category_id={MUSIC_CATEGORY}
+            WHERE exe IN ({apps}) AND ifnull(category_id, 6)=6 AND {made};""",
+    ]
+    lines += [
+        f"""INSERT INTO site (host, category_id) SELECT {quote(host)}, {MUSIC_CATEGORY} WHERE {made}
+            ON CONFLICT(host) DO UPDATE SET category_id=excluded.category_id
+            WHERE ifnull(category_id, 6)=6;"""
+        for host in hosts
     ]
     return "\n".join(lines)

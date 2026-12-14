@@ -8,7 +8,7 @@ import threading
 import time
 import webbrowser
 
-from . import alerts, startup, winapi
+from . import alerts, quests, startup, winapi
 from .db import Database
 from .sites import SiteReports
 from .tracker import AlreadyRunning, Tracker
@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 
 STUCK_SECONDS = 60
 ALERT_EVERY = 5
+GARDEN_EVERY = 60
 
 
 class App:
@@ -69,15 +70,20 @@ class App:
 
     def _watch(self):
         failing = False
+        tended = float("-inf")
         while not self._stopping.wait(ALERT_EVERY):
             try:
                 with Database(self.folder) as db:
                     for message in alerts.due(db):
                         self.messages.put(message)
+                    # So that a day also gets its plant if nobody opens the dashboard.
+                    if time.monotonic() - tended >= GARDEN_EVERY and quests.is_on(db):
+                        tended = time.monotonic()
+                        quests.update(db)
                 failing = False
             except Exception:
                 if not failing:  # do not fill the log with the same problem
-                    log.exception("Could not check the limits; trying again")
+                    log.exception("Could not check the limits and quests; trying again")
                 failing = True
 
     def _set(self, key, value):

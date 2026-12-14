@@ -110,6 +110,7 @@ class Tracker:
         idle = winapi.idle_seconds()
         paused = self._paused_until < 0 or t < self._paused_until
         sound = mic = False
+        video = None
         others = frozenset()
         if not locked and not paused:
             sounding, sounding_sites = self._sounds()
@@ -129,7 +130,7 @@ class Tracker:
         return Sample(
             t=t, app=app, site=site, idle=idle, sound=sound, mic=mic, locked=locked, paused=paused,
             excluded=self._is_excluded(app, site), never_idle=app in self._never_idle,
-            slept=slept, clock_changed=changed, others=others,
+            slept=slept, clock_changed=changed, others=others, video=bool(video),
         )
 
     def _learn_name(self, exe, path):

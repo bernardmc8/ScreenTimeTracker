@@ -3,10 +3,11 @@
 import logging
 import sqlite3
 import time
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .defaults import COLORS, HOSTS, app_category, starting_sql
+from .defaults import COLORS, HOSTS, app_category, music_sql, starting_sql
 from .rules import ACTIVE, NOT_RUNNING, OPEN
 
 log = logging.getLogger(__name__)
@@ -95,6 +96,26 @@ MIGRATIONS = [
     CREATE INDEX alongside_end ON alongside(end);
     CREATE INDEX alongside_site ON alongside(site_id);
     """,
+    music_sql(),
+    # A quest asks for count times seconds, or for less than seconds of a category (all that is
+    # distracting if it is NULL). A plant is stored once its day has ended.
+    """
+    CREATE TABLE quest (
+        day TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('focus', 'break', 'balance')),
+        count INTEGER NOT NULL,
+        seconds REAL NOT NULL,
+        category_id INTEGER REFERENCES category(id) ON DELETE SET NULL,
+        swapped INTEGER NOT NULL DEFAULT 0,
+        done REAL,
+        PRIMARY KEY (day, kind)
+    );
+    CREATE TABLE plant (
+        day TEXT PRIMARY KEY,
+        stage INTEGER NOT NULL CHECK (stage BETWEEN 0 AND 3),
+        category_id INTEGER REFERENCES category(id) ON DELETE SET NULL
+    );
+    """,
 ]
 
 # The tables with recorded time, and their columns besides id, start and end.
@@ -104,6 +125,7 @@ BACKUPS_KEPT = 7
 DEFAULTS = {
     "idle_seconds": "300", "cap_seconds": "10800", "paused_until": "0", "erased": "0",
     "day_start_hour": "4",  # so a late evening belongs to the day it began on
+    "quests": "1",
 }
 APP_FLAGS = ("never_idle", "ignore_mic", "excluded")
 
@@ -140,6 +162,18 @@ class Database:
             self._backup_to(f"before-v{len(MIGRATIONS)}.db")
         for number, script in enumerate(MIGRATIONS[version:], version + 1):
             self.con.executescript(f"BEGIN; {script} PRAGMA user_version={number}; COMMIT;")
+
+    @contextmanager
+    def transaction(self):
+        """Nobody else can write in between, such as to delete what was just read."""
+        self.con.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self.con.execute("COMMIT")
+        except BaseException:
+            if self.con.in_transaction:
+                self.con.execute("ROLLBACK")
+            raise
 
     # Backups
 
@@ -358,6 +392,11 @@ class Database:
                 )
                 self.con.execute(f"DELETE FROM {table} WHERE start >= ? AND end <= ?", (start, end))
             self.con.execute("DELETE FROM focus WHERE start >= ? AND start < ?", (start, end))
+            for table in ("quest", "plant"):
+                self.con.execute(
+                    f"DELETE FROM {table} WHERE :day IS NULL OR day = :day",
+                    {"day": day and day.isoformat()},
+                )
             self.con.execute(
                 """DELETE FROM app WHERE never_idle + ignore_mic + excluded = 0
                    AND id NOT IN (SELECT app_id FROM segment WHERE app_id IS NOT NULL)

@@ -46,6 +46,21 @@ so they can add up to more than your total. **Active only** hides them.
 
 If a controller game or music software is undercounted, turn on **Never idle** for it in Settings.
 
+### Quests and the garden
+
+Today shows three small quests: a focus session, breaks, and keeping a distracting category under your
+usual time. Each one you finish makes that day's plant grow, and the garden shows a month of plants.
+
+- A plant never shrinks. A day with under 30 minutes of screen time leaves open ground.
+- A break counts once you are back. The night does not count.
+- The balance quest is decided when the day ends, so a plant can only flower the next day.
+- You can swap one quest a day, until it is done.
+- Music has no effect on quests. While something distracting plays on another display, a productive
+  minute counts as 45 seconds. If a video gets the time because you stopped typing, half of it still
+  counts as productive while work is on screen. All other pages and limits show the real times.
+
+You can turn quests off in Settings, which keeps the garden.
+
 ## Your data
 
 Everything is in the `data` folder:
@@ -80,7 +95,7 @@ Run these in this folder. They are optional, because the dashboard covers most o
 
 | Command | Does |
 | --- | --- |
-| `python -m unittest discover -s tests -t .` | Unit tests, about 35 seconds |
+| `python -m unittest discover -s tests -t .` | Unit tests, about 40 seconds |
 | `python -m tests.live_check` | Runs the real tracker for about a minute on temporary data |
 | `python -m tests.timed_test` | Compares the tracker with a stopwatch for 10 minutes. It takes over the screen and locks the PC. |
 
@@ -95,6 +110,7 @@ Run these in this folder. They are optional, because the dashboard covers most o
 | `db.py` | Database, upgrades, backups and deletion |
 | `defaults.py` | Starting categories and how common apps and sites are sorted |
 | `report.py` | Totals for every page and command |
+| `quests.py` | Daily quests, the softer times they use, and the garden |
 | `alerts.py` | Decides which notifications are due |
 | `web.py`, `static` | Dashboard server and pages |
 | `app.py`, `tray.py`, `startup.py` | Background app, tray icon and start at login |

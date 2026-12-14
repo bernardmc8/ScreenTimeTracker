@@ -108,7 +108,7 @@ class MarkupTest(unittest.TestCase):
         outline.feed((STATIC / "index.html").read_text(encoding="utf-8"))
         self.assertEqual(outline.open, [])
         self.assertEqual(outline.pages, dict.fromkeys(
-            ("page-today", "page-trends", "page-timeline", "page-focus", "page-settings", "page-categories"), "main"))
+            ("page-today", "page-trends", "page-timeline", "page-focus", "page-garden", "page-settings", "page-categories"), "main"))
 
 
 class DashboardTest(DashboardCase):

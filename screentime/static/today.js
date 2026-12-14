@@ -2,12 +2,14 @@ import {
   $, REASONS, RATINGS, dayName, drawTotal, duration, element, explore, hourName, mark, moveDay, showTip, swatch,
   tableRow,
 } from "./common.js";
+import { drawQuests } from "./garden.js";
 import { limitText } from "./settings.js";
 
 const TOP = 8;
 const showAll = new Set(); // lists shown in full
 let hours = [];
 let latest;
+let swap = null;
 let allWindows = localStorage.getItem("windows") !== "active";
 
 for (const button of $("counted").children) {
@@ -138,6 +140,12 @@ function drawExtension({ folder, seen }) {
 }
 
 export default {
+  start(load, send) {
+    swap = async (kind) => {
+      if (await send("/api/quests/swap", { kind })) load();
+    };
+  },
+
   url: (day) => `/api/day${day ? `?date=${day}` : ""}`,
 
   period: (data) => ({
@@ -153,6 +161,7 @@ export default {
     const busiest = data.hours.reduce((a, b) => (b.seconds > a.seconds ? b : a));
     $("busiest").textContent = busiest.seconds ? `Busiest hour: ${hourName(busiest.start)}` : "";
     drawLimits(data.limits);
+    drawQuests(data, swap);
     drawHours(data.hours);
     drawRatings(data.ratings, data.total);
     $("day-categories").replaceChildren(...data.categories.map((category) => {

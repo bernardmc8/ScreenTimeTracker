@@ -349,6 +349,7 @@ def settings(db):
     sites = {s["key"] for s in data["sites"]} | {s["parent"] for s in data["sites"] if s["parent"]}
     return {
         "idle_minutes": float(db.get("idle_seconds")) / 60,
+        "quests": db.get("quests") == "1",
         "day_start_hour": int(db.get("day_start_hour")),
         "today": db.day_of().isoformat(),
         "limits": limits(db),

@@ -51,9 +51,9 @@ class ResolvingTest(CategoryCase):
         self.use(DAY, 10, 2, "chrome.exe", "m.youtube.com")
         self.use(DAY, 12, 3, "chrome.exe", "unknown.example")
         self.use(DAY, 15, 1, "chrome.exe")
-        self.assertEqual(self.day(), {"Work": 1, "Video & music": 2, "Uncategorized": 4})
+        self.assertEqual(self.day(), {"Work": 1, "Video": 2, "Uncategorized": 4})
         self.db.assign("app", "chrome.exe", self.named("Study"))
-        self.assertEqual(self.day(), {"Work": 1, "Video & music": 2, "Study": 4})
+        self.assertEqual(self.day(), {"Work": 1, "Video": 2, "Study": 4})
 
     def test_the_nearest_domain_wins(self):
         self.use(DAY, 9, 1, "chrome.exe", "docs.google.com")
@@ -87,14 +87,14 @@ class ResolvingTest(CategoryCase):
         for name in ("One", "Two", "Three"):
             self.db.add_category(name, "neutral")
         slots = {c["name"]: c["slot"] for c in self.db.categories()}
-        self.assertEqual([slots[n] for n in ("One", "Two", "Three")], [2, 8, None])
+        self.assertEqual([slots[n] for n in ("One", "Two", "Three")], [2, None, None])
 
     def test_listed_sites_are_only_those_used(self):
         self.use(DAY, 9, 1, "chrome.exe", "m.youtube.com")
         site, = sorting(self.db)["sites"]
         self.assertEqual(
             (site["key"], site["category"], site["parent"], site["parent_category"], site["seconds"]),
-            ("m.youtube.com", None, "youtube.com", "Video & music", 3600),
+            ("m.youtube.com", None, "youtube.com", "Video", 3600),
         )
 
 
@@ -208,7 +208,7 @@ class TrendsTest(CategoryCase):
         self.assertTrue(view["under_way"])
         view = trends(self.db, "week", DAY, now=at(date(2026, 12, 20), 10))
         self.assertEqual(view["previous"], 7 * 3600)
-        music = next(c for c in view["categories"] if c["name"] == "Video & music")
+        music = next(c for c in view["categories"] if c["name"] == "Video")
         self.assertEqual((music["seconds"], music["previous"]), (0, 4 * 3600))
 
     def test_no_comparison_with_a_period_that_was_not_fully_tracked(self):

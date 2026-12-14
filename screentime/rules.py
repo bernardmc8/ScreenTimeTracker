@@ -27,6 +27,8 @@ FRONT = "front"
 SCREEN = "screen"  # visible, but another window is in front
 HIDDEN = "hidden"  # minimized, covered or in the tray; only recorded while playing sound
 
+VIDEO = "video"  # counted through: input stopped, so a video on another display got the time
+
 SOUND_MIN_SECONDS = 10  # shorter sounds are notification chimes
 SOUND_DIP_SECONDS = 3  # pauses between words do not restart the 10 seconds
 SOUND_HOLD_SECONDS = 10  # silence between songs does not split a record
@@ -75,6 +77,7 @@ class Sample:
     never_idle: bool = False
     slept: float = 0.0  # seconds asleep since the previous sample
     clock_changed: bool = False
+    video: bool = False  # app is not in front, but plays a video on another display
     others: frozenset[Open] = frozenset()
 
 
@@ -84,7 +87,7 @@ class Segment:
     end: float
     state: str
     app: str | None = None
-    via: str | None = None  # input, sound, microphone or never_idle
+    via: str | None = None  # input, sound, microphone, never_idle or video
     site: str | None = None
     place: str | None = None  # only for OPEN
     playing: bool = False  # only for OPEN
@@ -203,6 +206,8 @@ class Engine:
         return min(latest, self._last_input + self.cap_seconds)
 
     def _via(self, s):
+        if s.video:
+            return VIDEO
         if s.t - self._last_input < self.idle_seconds:
             return "input"
         if s.t - self._last_sound < self.idle_seconds:

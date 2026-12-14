@@ -53,6 +53,18 @@
     <ul id="limits" class="bars"></ul>
   </section>
 
+  <section id="quests-card" hidden>
+    <div class="head">
+      <h3>Quests</h3>
+      <span id="quests-done" class="quiet"></span>
+      <a href="#garden">See the garden</a>
+    </div>
+    <div class="quest-body">
+      <div id="day-plant"></div>
+      <ul id="quests"></ul>
+    </div>
+  </section>
+
   <section>
     <h3>Minutes per hour</h3>
     <div class="chart">
@@ -209,6 +221,20 @@
   </section>
   </div>
 
+  <div id="page-garden" hidden>
+  <p id="garden-off" class="quiet" hidden>Quests and the garden are turned off. You can turn them on in <a href="#settings">Settings</a>. What has grown is kept.</p>
+  <section id="garden-card" class="hero" aria-label="Garden">
+    <div class="head">
+      <p id="garden-count" class="quiet"></p>
+      <a href="#today">See the quests</a>
+    </div>
+    <div id="garden-week" aria-hidden="true"></div>
+    <div id="garden" role="group" aria-label="One plant for each day. Use the arrow keys to move between plants."></div>
+    <ul id="garden-key" class="key"></ul>
+    <p id="garden-key-note" class="quiet">A flower has the colour of the category you used most that day.</p>
+  </section>
+  </div>
+
   <div id="page-settings" hidden>
   <section>
     <h3>Daily limits</h3>
@@ -226,6 +252,11 @@
     <label class="line">Stop counting after <input id="idle" type="number" min="1" max="60"> minutes without activity</label>
     <label class="line">A new day starts at <select id="day-start"></select></label>
     <p class="quiet">Use before this time belongs to the day before. A change also applies to past days.</p>
+  </section>
+  <section>
+    <h3>Quests and garden</h3>
+    <label class="line"><input id="quests-on" type="checkbox"> Show three small quests a day on Today, and the plants they grow</label>
+    <p class="quiet">Music has no effect on quests, and a video beside your work only a small one. Turning this off keeps your garden.</p>
   </section>
   <section>
     <h3>Apps</h3>
@@ -252,7 +283,7 @@
   <section>
     <h3>Your data</h3>
     <p><a href="/api/export.csv" download>Download all activity as a CSV file</a></p>
-    <p class="quiet">Deleting cannot be undone. It also clears the backups and the focus sessions of that time. Your settings, categories and limits stay.</p>
+    <p class="quiet">Deleting cannot be undone. It also clears the backups, and the focus sessions, quests and plants of that time. Your settings, categories and limits stay.</p>
     <div class="line">
       <input id="erase-date" type="date" aria-label="Day to delete">
       <button id="erase-day">Delete this day</button>

@@ -87,6 +87,7 @@ function draw() {
   drawTargets();
   $("idle").value = shown.idle_minutes;
   $("day-start").value = shown.day_start_hour;
+  $("quests-on").checked = shown.quests;
   drawApps();
   $("excluded-sites").replaceChildren(...shown.excluded_sites.map((host) => {
     const row = element("li");
@@ -122,6 +123,7 @@ export default {
     $("day-start").replaceChildren(...Array.from({ length: 12 }, (_, hour) =>
       new Option(new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }), hour)));
     $("day-start").onchange = () => save("/api/day-start", { hour: Number($("day-start").value) });
+    $("quests-on").onchange = () => save("/api/quests", { on: $("quests-on").checked });
     $("app-search").oninput = () => shown && drawApps();
     $("new-excluded").onsubmit = async (event) => {
       event.preventDefault();

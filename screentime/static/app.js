@@ -1,13 +1,14 @@
 import { $, clock, hideTip } from "./common.js";
 import categories from "./categories.js";
 import focus from "./focus.js";
+import garden from "./garden.js";
 import settings from "./settings.js";
 import timeline from "./timeline.js";
 import today from "./today.js";
 import trends from "./trends.js";
 
 const REFRESH_MS = 10_000;
-const pages = { today, trends, timeline, focus, categories, settings };
+const pages = { today, trends, timeline, focus, garden, categories, settings };
 
 let page = null;
 let selected = null; // null follows today, even when a new day starts
@@ -99,8 +100,9 @@ function open() {
   refused = "";
   for (const key of Object.keys(pages)) {
     $(`page-${key}`).hidden = true;
-    if (pages[key] === page) $(`tab-${key}`).setAttribute("aria-current", "page");
-    else $(`tab-${key}`).removeAttribute("aria-current");
+    const tab = $(`tab-${key}`); // the garden has none
+    if (pages[key] === page) tab?.setAttribute("aria-current", "page");
+    else tab?.removeAttribute("aria-current");
   }
   shown = null;
   go(selected);
