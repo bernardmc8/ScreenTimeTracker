@@ -150,3 +150,7 @@ Run these in this folder. They are optional, because the dashboard covers most o
 | `app.py`, `tray.py`, `startup.py` | Background app, tray icon and start at login |
 
 The browser extension is in `extension`.
+
+## License
+
+MIT. See `LICENSE`.
