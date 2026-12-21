@@ -91,6 +91,18 @@ never report a site.
 Keep this folder where it is. If you move it, turn Start at login off and on again, make a new
 shortcut, and load the extension again.
 
+If Windows warns about `setup.bat` after a download, choose **More info**, then **Run anyway**. The
+file is plain text, so you can open it in Notepad first.
+
+## Uninstall
+
+1. Right-click the tray icon and turn off **Start at login**, then choose **Quit**.
+2. Remove the browser extension in Chrome and Edge (`chrome://extensions`, `edge://extensions`).
+3. Delete the folder. If you want to keep your history, copy `data\screentime.db` somewhere first.
+
+Nothing else was installed: the app writes nothing to the registry and keeps no files outside its
+folder.
+
 ## What counts
 
 - Your total, categories, ratings, limits, Trends and Timeline use active time: the window in
