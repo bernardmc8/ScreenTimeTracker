@@ -29,6 +29,15 @@ Your recorded history stays on the PC that recorded it: the `data` folder is not
 is a private log of what you did on that PC. A second PC starts with its own empty history. To bring
 the old history over, copy `data\screentime.db` by hand while the app is quit (see Your data).
 
+## Working from two PCs
+
+Git doesn't sync by itself, so follow this each time you switch PCs:
+
+1. **Before you start:** `git pull`.
+2. **When you finish:** `git add -A`, `git commit -m "what you did"`, then `git push`.
+3. Don't edit on both PCs without pushing from the first one (your `data` folder isn't affected either way). If you do, `git pull` may ask you to
+   merge; ask for help rather than guessing.
+
 ## Start
 
 1. Double-click **Screen Time Tracker** in this folder. A clock icon appears in the system tray.
