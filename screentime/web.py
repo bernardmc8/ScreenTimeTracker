@@ -195,6 +195,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/limit": (self._set_limit, settings),
             "/api/limit/delete": (self._delete_limit, settings),
             "/api/idle": (self._set_idle, settings),
+            "/api/cap": (self._set_cap, settings),
             "/api/day-start": (self._set_day_start, settings),
             "/api/quests": (self._set_quests, settings),
             "/api/quests/swap": (self._swap_quest, lambda db: {}),
@@ -297,6 +298,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _set_idle(self, db, body):
         db.set("idle_seconds", self._minutes(body.get("minutes"), 60) * 60)
+
+    def _set_cap(self, db, body):
+        hours = body.get("hours")
+        if type(hours) is not int or not 1 <= hours <= 24:
+            raise _BadRequest("Give a whole number of hours from 1 to 24")
+        db.set("cap_seconds", hours * 3600)
 
     def _set_day_start(self, db, body):
         hour = body.get("hour")

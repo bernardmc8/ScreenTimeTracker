@@ -86,6 +86,7 @@ function draw() {
   $("no-limits").hidden = shown.limits.length > 0;
   drawTargets();
   $("idle").value = shown.idle_minutes;
+  $("cap").value = shown.cap_hours;
   $("day-start").value = shown.day_start_hour;
   $("quests-on").checked = shown.quests;
   drawApps();
@@ -120,6 +121,7 @@ export default {
       save("/api/limit", { kind, key, minutes: Number($("limit-minutes").value) });
     };
     $("idle").onchange = () => save("/api/idle", { minutes: Number($("idle").value) });
+    $("cap").onchange = () => save("/api/cap", { hours: Number($("cap").value) });
     $("day-start").replaceChildren(...Array.from({ length: 12 }, (_, hour) =>
       new Option(new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }), hour)));
     $("day-start").onchange = () => save("/api/day-start", { hour: Number($("day-start").value) });

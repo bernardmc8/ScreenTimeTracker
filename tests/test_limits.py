@@ -266,6 +266,15 @@ class SettingsApiTest(DashboardCase):
         self.assertTrue(data["apps"][0]["never_idle"])
         self.assertEqual(self.post("/api/exclude-site", key="secret.example", on=False)[1]["excluded_sites"], [])
 
+    def test_cap(self):
+        self.use(DAY, 1, 1)
+        self.assertEqual(self.ask("GET", "/api/settings")[1]["cap_hours"], 3)
+        status, data = self.post("/api/cap", hours=6)
+        self.assertEqual((status, data["cap_hours"]), (200, 6))
+        self.assertEqual(self.db.get("cap_seconds"), "21600")
+        for bad in ({}, {"hours": 0}, {"hours": 25}, {"hours": "3"}, {"hours": True}, {"hours": 1.5}):
+            self.assertEqual(self.post("/api/cap", **bad)[0], 400)
+
     def test_day_start(self):
         self.use(DAY, 1, 1)
         self.assertEqual(self.ask("GET", "/api/settings")[1]["day_start_hour"], 4)
@@ -315,6 +324,7 @@ class SettingsApiTest(DashboardCase):
             ("/api/limit", {"kind": "category", "key": 999, "minutes": 5}),
             ("/api/limit", {"kind": ["app"], "key": "code.exe", "minutes": 5}),
             ("/api/limit/delete", {"id": 1}), ("/api/idle", {"minutes": 0}), ("/api/idle", {"minutes": 61}),
+            ("/api/cap", {"hours": 0}), ("/api/cap", {"hours": 25}), ("/api/cap", {}),
             ("/api/day-start", {}), ("/api/day-start", {"hour": -1}), ("/api/day-start", {"hour": 12}),
             ("/api/day-start", {"hour": "4"}), ("/api/day-start", {"hour": True}),
             ("/api/app", {"key": "code.exe", "flag": "name", "on": True}),
@@ -330,6 +340,7 @@ class SettingsApiTest(DashboardCase):
             self.assertEqual(other[0], 403, path)
         self.assertEqual(day_summary(self.db, DAY)["total"], 3600)
         self.assertEqual((self.db.limits(), self.db.get("idle_seconds")), ([], "300"))
+        self.assertEqual(self.db.get("cap_seconds"), "10800")
         self.assertEqual(self.db.get("day_start_hour"), "4")
         self.assertEqual(self.db.con.execute("SELECT count(*) FROM site").fetchone()[0], before)
 

@@ -250,6 +250,7 @@
   <section>
     <h3>Counting</h3>
     <label class="line">Stop counting after <input id="idle" type="number" min="1" max="60"> minutes without activity</label>
+    <label class="line">Even with sound or Never idle, stop after <input id="cap" type="number" min="1" max="24"> hours without keyboard or mouse</label>
     <label class="line">A new day starts at <select id="day-start"></select></label>
     <p class="quiet">Use before this time belongs to the day before. A change also applies to past days.</p>
   </section>
@@ -261,7 +262,7 @@
   <section>
     <h3>Apps</h3>
     <dl class="help">
-      <dt>Never idle</dt><dd>Keeps counting while the app is in front, for up to 3 hours without keyboard or mouse. For controller games and music software.</dd>
+      <dt>Never idle</dt><dd>Keeps counting while the app is in front, for up to the hours set above without keyboard or mouse. For controller games and music software.</dd>
       <dt>Ignore microphone</dt><dd>For voice tools that keep the microphone open all day.</dd>
       <dt>Exclude</dt><dd>From now on, the name of the app and its time are not recorded.</dd>
     </dl>
@@ -307,6 +308,7 @@
   </section>
   <section>
     <h3>Sort apps and websites</h3>
+    <p class="quiet">A website uses its own category. A browser's category only covers websites you have not sorted, so a browser with no category is normal.</p>
     <div class="filters">
       <input id="search" type="search" aria-label="Search apps and websites" placeholder="Search">
       <label><input id="unsorted" type="checkbox"> Only those without a category</label>

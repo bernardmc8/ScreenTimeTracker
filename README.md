@@ -18,6 +18,10 @@ These show made-up demo data, not a real person's activity.
 
 ![Timeline: the day hour by hour, coloured by how each app or site is rated](docs/screenshots/timeline.png)
 
+**Focus** times a work session and shows how much of it was productive.
+
+![Focus: past sessions, each with the share of the time that was productive](docs/screenshots/focus.png)
+
 **Garden** grows one plant a day from the quests you finish.
 
 ![Garden: a month of plants, one a day](docs/screenshots/garden.png)
@@ -82,7 +86,8 @@ shortcut, and load the extension again.
   5 minutes in Settings.
 - A day runs from 4 AM to 4 AM, so a late evening belongs to the day it began on. You can change
   the hour in Settings, and past days change with it.
-- Counting always stops after 3 hours without keyboard or mouse input.
+- Counting always stops after 3 hours without keyboard or mouse input, even for sound, the microphone
+  and Never idle apps. You can change the 3 hours in Settings.
 - A website is part of its browser's time, so no minute of active time counts twice.
 - If a video plays on screen and you do not touch the keyboard or mouse for a minute, the video
   gets the time, even if another window is in front. Music does not do this.
