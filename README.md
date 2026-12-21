@@ -4,6 +4,31 @@ Records which app or website you use on this PC, what else is open on your displ
 plays sound. It shows where the time went.
 Everything stays on this PC. It needs Windows and Python 3.11 or newer, and nothing else.
 
+## Set up on a new PC
+
+Needs Windows and Python 3.11 or newer. There is nothing to install: the app uses only Python's own
+libraries, so there is no `.venv` and no `requirements.txt`.
+
+1. Clone the repo and open PowerShell in its folder.
+2. The shortcut **Screen Time Tracker** is not in git, because it holds paths that are only right on
+   one PC. Make one for this PC (a fresh clone has none):
+
+   ```powershell
+   $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$PWD\Screen Time Tracker.lnk")
+   $s.TargetPath = (Get-Command python).Source -replace 'python\.exe$', 'pythonw.exe'
+   $s.Arguments = '-m screentime tray'
+   $s.WorkingDirectory = $PWD.Path
+   $s.Save()
+   ```
+
+   Or skip the shortcut and run `pythonw -m screentime tray` in this folder.
+3. Follow Start below. Load the browser extension on this PC too, in Chrome and Edge.
+4. Check it with `python -m unittest discover -s tests -t .` (about 40 seconds, 288 tests).
+
+Your recorded history stays on the PC that recorded it: the `data` folder is not in git, because it
+is a private log of what you did on that PC. A second PC starts with its own empty history. To bring
+the old history over, copy `data\screentime.db` by hand while the app is quit (see Your data).
+
 ## Start
 
 1. Double-click **Screen Time Tracker** in this folder. A clock icon appears in the system tray.
