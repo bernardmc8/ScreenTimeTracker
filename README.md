@@ -4,27 +4,42 @@ Records which app or website you use on this PC, what else is open on your displ
 plays sound. It shows where the time went.
 Everything stays on this PC. It needs Windows and Python 3.11 or newer, and nothing else.
 
-![Today: total, categories, limits, quests and the apps and websites used](docs/screenshots/today.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.png">
+  <img alt="Today: total, categories, limits, quests and the apps and websites used" src="docs/screenshots/today-light.png">
+</picture>
 
 ## Screenshots
 
-These show made-up demo data, not a real person's activity.
+These show made-up demo data, not a real person's activity. The dashboard follows your system's light or dark setting, and these pictures follow your GitHub theme.
 
 **Trends** shows a week or a month by category.
 
-![Trends: hours per day for a month, split by category](docs/screenshots/trends.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/trends-dark.png">
+  <img alt="Trends: hours per day for a month, split by category" src="docs/screenshots/trends-light.png">
+</picture>
 
 **Timeline** shows the day hour by hour.
 
-![Timeline: the day hour by hour, coloured by how each app or site is rated](docs/screenshots/timeline.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/timeline-dark.png">
+  <img alt="Timeline: the day hour by hour, coloured by how each app or site is rated" src="docs/screenshots/timeline-light.png">
+</picture>
 
 **Focus** times a work session and shows how much of it was productive.
 
-![Focus: past sessions, each with the share of the time that was productive](docs/screenshots/focus.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/focus-dark.png">
+  <img alt="Focus: past sessions, each with the share of the time that was productive" src="docs/screenshots/focus-light.png">
+</picture>
 
 **Garden** grows one plant a day from the quests you finish.
 
-![Garden: a month of plants, one a day](docs/screenshots/garden.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/garden-dark.png">
+  <img alt="Garden: a month of plants, one a day" src="docs/screenshots/garden-light.png">
+</picture>
 
 ## Set up on a new PC
 
