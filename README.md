@@ -66,7 +66,7 @@ libraries, so there is no `.venv` and no `requirements.txt`.
    $s.Save()
    ```
 3. Follow Start below. Load the browser extension on this PC too, in Chrome and Edge.
-4. Check it with `python -m unittest discover -s tests -t .` (about 40 seconds, 288 tests).
+4. Check it with `python -m unittest discover -s tests -t .` (about 40 seconds).
 
 Your recorded history stays on the PC that recorded it: the `data` folder is not in git, because it
 is a private log of what you did on that PC. A second PC starts with its own empty history. To bring
@@ -212,6 +212,18 @@ Run these in this folder. They are optional, because the dashboard covers most o
 | `app.py`, `tray.py`, `startup.py` | Background app, tray icon and start at login |
 
 The browser extension is in `extension`.
+
+## Releases
+
+To publish a new version (maintainers): make sure the tests pass on `main`, then build the zip from the
+committed files and attach it to a tagged release.
+
+```
+git archive --format=zip --prefix=ScreenTimeTracker/ -o ScreenTimeTracker-vX.Y.Z.zip HEAD
+gh release create vX.Y.Z ScreenTimeTracker-vX.Y.Z.zip --title "Screen Time Tracker X.Y.Z" --generate-notes
+```
+
+`git archive` leaves out anything git ignores, so the zip never holds your data, database or logs.
 
 ## License
 
