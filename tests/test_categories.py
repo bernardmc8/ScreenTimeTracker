@@ -32,17 +32,26 @@ class CategoryCase(Base):
 class DefaultsTest(unittest.TestCase):
     def test_sites_are_in_the_form_the_extension_reports(self):
         hosts = [h for text in defaults.SITES.values() for h in text.split()]
+        hosts += [h for text in defaults.ADDED_SITES.values() for h in text.split()]
         self.assertEqual([h for h in hosts if clean_host(h) != h], [])
         self.assertEqual(len(hosts), len(set(hosts)))
 
     def test_programs_are_lower_case_and_listed_once(self):
-        patterns = [p for p, _ in defaults._PATTERNS]
+        patterns = [p for p, _ in defaults._PATTERNS + defaults._ADDED_PATTERNS]
         self.assertEqual([p for p in patterns if p != p.lower().strip() or not p], [])
         self.assertEqual(len(patterns), len(set(patterns)))
 
     def test_names_with_a_version(self):
         self.assertEqual(defaults.app_category("ableton live 12 suite.exe"), 3)
         self.assertIsNone(defaults.app_category("my code.exe"))
+        self.assertEqual(defaults.app_category("cubase13.exe"), 3)
+
+    def test_added_apps_use_the_starting_categories(self):
+        ids = {id for id, *_ in defaults.CATEGORIES}
+        self.assertLessEqual(set(defaults.ADDED_APPS) | set(defaults.ADDED_SITES), ids)
+        self.assertEqual(defaults.app_category("hearthstone.exe"), 7)
+        self.assertEqual(defaults.app_category("applicationframehost.exe"), 8)
+        self.assertEqual(defaults.app_category("javaw.exe"), 7)  # already listed, for Minecraft
 
 
 class ResolvingTest(CategoryCase):
@@ -119,6 +128,56 @@ class UpgradeTest(Base):
             self.assertEqual({c["name"]: c["seconds"] for c in summary["categories"]},
                              {"Social": 60, "Creative": 30})
             self.assertEqual(db.excluded_sites(), {"reddit.com"})
+
+
+class AddedListTest(Base):
+    OLD = 7  # migrations before the added apps and sites
+
+    def old_database(self, name):
+        folder = self.folder + "/" + name
+        with mock.patch.object(db_module, "MIGRATIONS", db_module.MIGRATIONS[:self.OLD]):
+            Database(folder).close()
+        return folder, sqlite3.connect(folder + "/screentime.db")
+
+    def test_only_what_has_no_category_is_sorted(self):
+        folder, con = self.old_database("old")
+        con.executemany("INSERT INTO app (id, exe, name, category_id) VALUES (?, ?, ?, ?)", [
+            (1, "hearthstone.exe", "Hearthstone", None),  # not sorted: now Games
+            (2, "gmod.exe", "Garry's Mod", 1),  # sorted by hand to Work: stays
+            (3, "code.exe", "Code", 1),
+            (4, "my own tool.exe", "Mine", None),  # not listed: stays blank
+            (5, "cubase13.exe", "Cubase", None),  # a pattern
+        ])
+        con.executemany("INSERT INTO site (host, category_id) VALUES (?, ?)", [
+            ("dropbox.com", None), ("perplexity.ai", 6), ("a-site-i-made.example", None)])
+        con.commit()
+        con.close()
+        with Database(folder) as db:
+            apps = dict(db.con.execute("SELECT exe, category_id FROM app").fetchall())
+            self.assertEqual(apps, {"hearthstone.exe": 7, "gmod.exe": 1, "code.exe": 1,
+                                    "my own tool.exe": None, "cubase13.exe": 3})
+            sites = dict(db.con.execute("SELECT host, category_id FROM site").fetchall())
+            self.assertEqual((sites["dropbox.com"], sites["perplexity.ai"], sites["tracker.gg"]), (1, 6, 7))
+            self.assertIsNone(sites["a-site-i-made.example"])
+            self.assertTrue((db.folder / "backups" / f"before-v{len(db_module.MIGRATIONS)}.db").exists())
+
+    def test_a_deleted_category_is_left_alone(self):
+        folder, con = self.old_database("old")
+        con.execute("DELETE FROM category WHERE id=7")
+        con.execute("INSERT INTO app (id, exe, name) VALUES (1, 'hearthstone.exe', 'Hearthstone')")
+        con.commit()
+        con.close()
+        with Database(folder) as db:  # must not fail on a missing category
+            self.assertIsNone(db.con.execute("SELECT category_id FROM app").fetchone()[0])
+            self.assertIsNone(db.con.execute("SELECT 1 FROM site WHERE host='tracker.gg'").fetchone())
+            self.assertEqual(db.con.execute("SELECT category_id FROM site WHERE host='dropbox.com'").fetchone()[0], 1)
+
+    def test_a_new_database_has_them_too(self):
+        with Database(self.folder + "/new") as db:
+            site = db.con.execute("SELECT category_id FROM site WHERE host='tracker.gg'").fetchone()
+            self.assertEqual(site[0], 7)
+            self.assertEqual(db.app_id("hearthstone.exe"), 1)
+            self.assertEqual(db.con.execute("SELECT category_id FROM app").fetchone()[0], 7)
 
 
 class TotalsTest(CategoryCase):

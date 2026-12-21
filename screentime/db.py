@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .defaults import COLORS, HOSTS, app_category, music_sql, starting_sql
+from .defaults import COLORS, HOSTS, added_sql, app_category, music_sql, starting_sql
 from .rules import ACTIVE, NOT_RUNNING, OPEN
 
 log = logging.getLogger(__name__)
@@ -116,6 +116,8 @@ MIGRATIONS = [
         category_id INTEGER REFERENCES category(id) ON DELETE SET NULL
     );
     """,
+    # More apps and sites for the starting categories. Only what has no category yet.
+    added_sql(),
 ]
 
 # The tables with recorded time, and their columns besides id, start and end.
