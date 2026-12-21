@@ -1,5 +1,7 @@
 # Screen Time Tracker
 
+[![Tests](https://github.com/bernardmc8/ScreenTimeTracker/actions/workflows/tests.yml/badge.svg)](https://github.com/bernardmc8/ScreenTimeTracker/actions/workflows/tests.yml)
+
 Records which app or website you use on this PC, what else is open on your displays, and what
 plays sound. It shows where the time went.
 Everything stays on this PC. It needs Windows and Python 3.11 or newer, and nothing else.
@@ -46,7 +48,8 @@ These show made-up demo data, not a real person's activity. The dashboard follow
 Needs Windows and Python 3.11 or newer. There is nothing to install: the app uses only Python's own
 libraries, so there is no `.venv` and no `requirements.txt`.
 
-1. Clone the repo, or download it as a ZIP and unzip it where you want to keep it.
+1. Clone the repo, or download the zip from the [latest release](https://github.com/bernardmc8/ScreenTimeTracker/releases/latest)
+   and unzip it where you want to keep it.
 2. Double-click **`setup.bat`**. It looks for Python, makes the **Screen Time Tracker** shortcut for
    this PC and starts the tracker. The shortcut is not in git, because it holds paths that are only
    right on one PC. Running `setup.bat` again is safe. If it says Python was not found, install
