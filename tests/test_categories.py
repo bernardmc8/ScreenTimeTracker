@@ -172,6 +172,22 @@ class AddedListTest(Base):
             self.assertIsNone(db.con.execute("SELECT 1 FROM site WHERE host='tracker.gg'").fetchone())
             self.assertEqual(db.con.execute("SELECT category_id FROM site WHERE host='dropbox.com'").fetchone()[0], 1)
 
+    def test_listeners_start_with_ignore_sound(self):
+        folder, con = self.old_database("old")
+        self.assertEqual(db_module.MIGRATIONS[self.OLD:][-1], db_module.MIGRATIONS[-1])
+        con.executemany("INSERT INTO app (exe, name) VALUES (?, ?)",
+                        [("overwolf.exe", "Overwolf"), ("code.exe", "Code")])
+        con.commit()
+        con.close()
+        with Database(folder) as db:
+            flags = dict(db.con.execute("SELECT exe, ignore_sound FROM app").fetchall())
+            self.assertEqual(flags, {"overwolf.exe": 1, "code.exe": 0})
+            self.assertIn("rainmeter.exe", db.sound_ignored())  # not recorded yet, still ignored
+            db.set_app_flag("overwolf.exe", "ignore_sound", False)
+            self.assertNotIn("overwolf.exe", db.sound_ignored())
+            self.assertEqual(db.app_id("wallpaper64.exe"), 3)
+            self.assertEqual(db.con.execute("SELECT ignore_sound FROM app WHERE id=3").fetchone()[0], 1)
+
     def test_a_new_database_has_them_too(self):
         with Database(self.folder + "/new") as db:
             site = db.con.execute("SELECT category_id FROM site WHERE host='tracker.gg'").fetchone()

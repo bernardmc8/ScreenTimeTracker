@@ -88,6 +88,9 @@ class CommandsTest(unittest.TestCase):
         self.run_command("app", "ableton.exe", "--never-idle", "off")
         self.assertEqual(self.db.flagged("never_idle"), set())
         self.assertEqual(self.db.flagged("ignore_mic"), {"ableton.exe"})
+        output = self.run_command("app", "obs-helper.exe", "--ignore-sound", "on")
+        self.assertIn("ignore sound", output)
+        self.assertEqual(self.db.flagged("ignore_sound"), {"obs-helper.exe"})
 
 
 if __name__ == "__main__":

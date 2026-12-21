@@ -266,6 +266,15 @@ class SettingsApiTest(DashboardCase):
         self.assertTrue(data["apps"][0]["never_idle"])
         self.assertEqual(self.post("/api/exclude-site", key="secret.example", on=False)[1]["excluded_sites"], [])
 
+    def test_ignore_sound_setting(self):
+        self.use(DAY, 9, 1, "overlay.exe")
+        data = self.post("/api/app", key="overlay.exe", flag="ignore_sound", on=True)[1]
+        self.assertTrue(data["apps"][0]["ignore_sound"])
+        self.assertEqual(self.db.sound_ignored() & {"overlay.exe"}, {"overlay.exe"})
+        data = self.post("/api/app", key="overlay.exe", flag="ignore_sound", on=False)[1]
+        self.assertFalse(data["apps"][0]["ignore_sound"])
+        self.assertEqual(self.post("/api/app", key="overlay.exe", flag="ignore_sound", on=1)[0], 400)
+
     def test_cap(self):
         self.use(DAY, 1, 1)
         self.assertEqual(self.ask("GET", "/api/settings")[1]["cap_hours"], 3)

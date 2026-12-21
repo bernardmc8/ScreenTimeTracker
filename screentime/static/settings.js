@@ -2,7 +2,7 @@ import { $, confirmed, dayName, duration, element } from "./common.js";
 
 const LIMIT = 50; // apps shown; the search finds the rest
 const KINDS = { category: "Category", app: "App", site: "Website" };
-const FLAGS = { never_idle: "Never idle", ignore_mic: "Ignore microphone", excluded: "Exclude" };
+const FLAGS = { never_idle: "Never idle", ignore_mic: "Ignore microphone", ignore_sound: "Ignore sound", excluded: "Exclude" };
 let shown = null;
 let today = "";
 let send = null;

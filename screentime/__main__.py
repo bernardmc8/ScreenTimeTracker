@@ -139,7 +139,7 @@ def idle(args):
 
 def app(args):
     flags = {"never_idle": args.never_idle, "ignore_mic": args.ignore_mic,
-             "excluded": args.exclude}
+             "ignore_sound": args.ignore_sound, "excluded": args.exclude}
     with Database(args.data) as db:
         if args.exe:
             for flag, value in flags.items():
@@ -190,7 +190,7 @@ def main():
     command(idle, "set the idle time").add_argument("minutes", type=int)
     sub = command(app, "list apps, or change one")
     sub.add_argument("exe", nargs="?", help="program name, such as ableton.exe")
-    for option in ("--never-idle", "--ignore-mic", "--exclude"):
+    for option in ("--never-idle", "--ignore-mic", "--ignore-sound", "--exclude"):
         sub.add_argument(option, choices=("on", "off"))
     sub = command(site, "list websites, or exclude one")
     sub.add_argument("host", nargs="?", help="site name, such as youtube.com")

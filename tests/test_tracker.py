@@ -213,6 +213,18 @@ class TrackerTest(TrackerCase):
         self.assertFalse(self.sample(idle=60, playing={"spotify.exe": 0.5}).sound)
         self.assertTrue(self.sample(idle=60, playing={"a.exe": 0.5}).sound)
 
+    def test_ignored_sound_does_not_count(self):
+        # A program that only listens is ignored from the start, before it is ever recorded.
+        self.assertFalse(self.sample(idle=60, front="rainmeter.exe", playing={"rainmeter.exe": 0.5}).sound)
+        self.db.set_app_flag("a.exe", "ignore_sound", True)
+        self.assertFalse(self.sample(idle=60, front="a.exe", playing={"a.exe": 0.5}).sound)
+        self.db.set_app_flag("a.exe", "ignore_sound", False)
+        self.assertTrue(self.sample(idle=60, front="a.exe", playing={"a.exe": 0.5}).sound)
+
+    def test_unticking_ignore_sound_for_a_listener_makes_its_sound_count(self):
+        self.db.set_app_flag("rainmeter.exe", "ignore_sound", False)
+        self.assertTrue(self.sample(idle=60, front="rainmeter.exe", playing={"rainmeter.exe": 0.5}).sound)
+
     def test_sound_and_microphone_are_only_checked_when_needed(self):
         self.sample(idle=5)
         self.assertEqual((self.windows.media_checks, self.windows.mic_checks), (1, 0))

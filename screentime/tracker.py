@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import winapi
 from .db import Database
-from .defaults import CALL_ONLY, LISTENERS, MUSIC
+from .defaults import CALL_ONLY, MUSIC
 from .rules import FRONT, HIDDEN, SCREEN, Engine, Hearing, Open, Sample
 from .sites import SiteReports, covered
 
@@ -143,7 +143,7 @@ class Tracker:
     def _sounds(self):
         """Programs that make sound now, and (program, site) for tabs that do."""
         try:
-            apps = set(winapi.playing_apps()) - LISTENERS
+            apps = set(winapi.playing_apps()) - self._ignore_sound
         except OSError as error:
             log.warning("Could not read sound: %s", error)
             return set(), set()
@@ -209,6 +209,7 @@ class Tracker:
         self._excluded_sites = self.db.excluded_sites()
         self._never_idle = self.db.flagged("never_idle")
         self._ignore_mic = self.db.flagged("ignore_mic")
+        self._ignore_sound = self.db.sound_ignored()
         erased = self.db.get("erased")
         if erased != self._erased:
             self.engine.forget()

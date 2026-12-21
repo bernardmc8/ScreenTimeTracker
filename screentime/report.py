@@ -357,7 +357,7 @@ def settings(db):
         "categories": data["categories"],
         "apps": [
             {k: a[k] for k in ("key", "name", "seconds")}
-            | {k: bool(flags[a["key"]][k]) for k in ("never_idle", "ignore_mic", "excluded")}
+            | {k: bool(flags[a["key"]][k]) for k in ("never_idle", "ignore_mic", "excluded", "ignore_sound")}
             for a in data["apps"]
         ],
         "sites": sorted(sites),

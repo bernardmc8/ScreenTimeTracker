@@ -186,6 +186,15 @@ def music_sql():
     return "\n".join(lines)
 
 
+def listeners_sql():
+    """Ticks Ignore sound for the programs in LISTENERS that are already known. Part of migration 9."""
+    names = ", ".join(quote(n) for n in sorted(LISTENERS))
+    return (
+        "ALTER TABLE app ADD COLUMN ignore_sound INTEGER NOT NULL DEFAULT 0;\n"
+        f"UPDATE app SET ignore_sound=1 WHERE exe IN ({names});"
+    )
+
+
 def added_sql():
     """Sorts the apps and sites in ADDED_APPS and ADDED_SITES. Part of migration 8.
 

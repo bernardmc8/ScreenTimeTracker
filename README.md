@@ -109,13 +109,19 @@ shortcut, and load the extension again.
 
 ### All windows
 
-The Apps and Websites lists on Today also show what was open at the same time. These times overlap,
-so they can add up to more than your total. **Active only** hides them.
+Most screen-time trackers count only the window in front. This one also records what else was open
+at the same time, so a video on your second display or music in the background is not lost. The Apps
+and Websites lists on Today show it next to the active time. These times overlap, so they can add up
+to more than your total. **Active only** hides them.
 
 - A window is open when at least a third of it can be seen on any display.
 - Anything that plays sound for at least 10 seconds counts too, also when it is minimized or in
   another tab. **Playing sound** lists it by itself, which shows how long you listened to music.
 - Discord reports the whole PC's sound as its own, so its sound only counts during a call.
+- Some programs open an audio channel without being heard, such as overlays and visualisers. The
+  common ones (Rainmeter, Wallpaper Engine, NVIDIA Overlay, Overwolf, OBS and a few more) start with
+  **Ignore sound** ticked. If another program shows up as playing when you hear nothing, tick
+  **Ignore sound** for it in Settings. You can untick the ones that start ticked.
 - This stops when you are away, so music in an empty room does not count.
 - A browser window's website is known once that window has been in front with the extension on.
 

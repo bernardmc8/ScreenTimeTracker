@@ -264,10 +264,11 @@
     <dl class="help">
       <dt>Never idle</dt><dd>Keeps counting while the app is in front, for up to the hours set above without keyboard or mouse. For controller games and music software.</dd>
       <dt>Ignore microphone</dt><dd>For voice tools that keep the microphone open all day.</dd>
+      <dt>Ignore sound</dt><dd>For programs that open an audio channel without being heard, such as overlays and visualisers. Their sound is not counted as activity or as playing. Common ones start ticked.</dd>
       <dt>Exclude</dt><dd>From now on, the name of the app and its time are not recorded.</dd>
     </dl>
     <input id="app-search" type="search" aria-label="Search apps" placeholder="Search">
-    <div class="flags flag-head" aria-hidden="true"><span></span><span>Never idle</span><span>Ignore mic</span><span>Exclude</span></div>
+    <div class="flags flag-head" aria-hidden="true"><span></span><span>Never idle</span><span>Ignore mic</span><span>Ignore sound</span><span>Exclude</span></div>
     <ul id="app-settings" class="lines"></ul>
     <p id="app-settings-note" class="quiet" hidden></p>
   </section>

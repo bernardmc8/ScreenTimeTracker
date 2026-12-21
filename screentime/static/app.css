@@ -337,7 +337,7 @@ code { font: 12px Consolas, monospace; overflow-wrap: anywhere; user-select: all
 .lines li > button { margin-right: -8px; }
 h3:has(+ .quiet) { margin-bottom: 4px; }
 h3 + .quiet { max-width: 60ch; margin-bottom: 16px; }
-.flags { display: grid; grid-template-columns: 1fr repeat(3, 96px); align-items: center; }
+.flags { display: grid; grid-template-columns: 1fr repeat(4, 96px); align-items: center; }
 .flags label { justify-self: center; padding: 4px 12px; }
 .flags label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .flag-head { margin-top: 16px; color: var(--ink-2); font-size: 12px; text-align: center; }
@@ -386,7 +386,7 @@ section > .line + .line, section > .line + .quiet { margin-top: 8px; }
   #day-plant svg { width: 132px; margin: 0 auto 8px; }
   #garden-week, #garden { gap: 12px 4px; }
   #limits-list .name { flex-basis: 100%; }
-  .flags { grid-template-columns: 1fr repeat(3, 68px); }
+  .flags { grid-template-columns: 1fr repeat(4, 68px); }
   .flags label { padding: 4px; }
   .help { grid-template-columns: 1fr; gap: 0; }
   .help dd { margin-bottom: 8px; }

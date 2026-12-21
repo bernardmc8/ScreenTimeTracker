@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .defaults import COLORS, HOSTS, added_sql, app_category, music_sql, starting_sql
+from .defaults import COLORS, HOSTS, LISTENERS, added_sql, app_category, listeners_sql, music_sql, starting_sql
 from .rules import ACTIVE, NOT_RUNNING, OPEN
 
 log = logging.getLogger(__name__)
@@ -118,6 +118,8 @@ MIGRATIONS = [
     """,
     # More apps and sites for the starting categories. Only what has no category yet.
     added_sql(),
+    # Ignore sound: a program whose sound is not counted. The programs in LISTENERS start with it.
+    listeners_sql(),
 ]
 
 # The tables with recorded time, and their columns besides id, start and end.
@@ -129,7 +131,7 @@ DEFAULTS = {
     "day_start_hour": "4",  # so a late evening belongs to the day it began on
     "quests": "1",
 }
-APP_FLAGS = ("never_idle", "ignore_mic", "excluded")
+APP_FLAGS = ("never_idle", "ignore_mic", "excluded", "ignore_sound")
 
 
 class Database:
@@ -230,9 +232,9 @@ class Database:
         if row:
             return row[0]
         return self.con.execute(
-            "INSERT INTO app (exe, name, category_id)"
-            " VALUES (?, ?, (SELECT id FROM category WHERE id=?))",
-            (exe, name or exe, app_category(exe)),
+            "INSERT INTO app (exe, name, category_id, ignore_sound)"
+            " VALUES (?, ?, (SELECT id FROM category WHERE id=?), ?)",
+            (exe, name or exe, app_category(exe), int(exe in LISTENERS)),
         ).lastrowid
 
     def set_app_flag(self, exe, flag, on):
@@ -242,6 +244,12 @@ class Database:
 
     def apps(self):
         return self.con.execute("SELECT * FROM app ORDER BY name COLLATE NOCASE").fetchall()
+
+    def sound_ignored(self):
+        """Programs whose sound does not count. A listener that is not known yet is included, and
+        one whose box was unticked is not."""
+        known = dict(self.con.execute("SELECT exe, ignore_sound FROM app").fetchall())
+        return {exe for exe, on in known.items() if on} | (LISTENERS - set(known))
 
     def flagged(self, flag):
         if flag not in APP_FLAGS:
@@ -400,7 +408,7 @@ class Database:
                     {"day": day and day.isoformat()},
                 )
             self.con.execute(
-                """DELETE FROM app WHERE never_idle + ignore_mic + excluded = 0
+                """DELETE FROM app WHERE never_idle + ignore_mic + excluded + ignore_sound = 0
                    AND id NOT IN (SELECT app_id FROM segment WHERE app_id IS NOT NULL)
                    AND id NOT IN (SELECT app_id FROM alongside)
                    AND id NOT IN (SELECT app_id FROM daily_limit WHERE app_id IS NOT NULL)"""
