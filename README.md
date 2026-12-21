@@ -4,14 +4,37 @@ Records which app or website you use on this PC, what else is open on your displ
 plays sound. It shows where the time went.
 Everything stays on this PC. It needs Windows and Python 3.11 or newer, and nothing else.
 
+![Today: total, categories, limits, quests and the apps and websites used](docs/screenshots/today.png)
+
+## Screenshots
+
+These show made-up demo data, not a real person's activity.
+
+**Trends** shows a week or a month by category.
+
+![Trends: hours per day for a month, split by category](docs/screenshots/trends.jpg)
+
+**Timeline** shows the day hour by hour.
+
+![Timeline: the day hour by hour, coloured by how each app or site is rated](docs/screenshots/timeline.png)
+
+**Garden** grows one plant a day from the quests you finish.
+
+![Garden: a month of plants, one a day](docs/screenshots/garden.png)
+
 ## Set up on a new PC
 
 Needs Windows and Python 3.11 or newer. There is nothing to install: the app uses only Python's own
 libraries, so there is no `.venv` and no `requirements.txt`.
 
-1. Clone the repo and open PowerShell in its folder.
-2. The shortcut **Screen Time Tracker** is not in git, because it holds paths that are only right on
-   one PC. Make one for this PC (a fresh clone has none):
+1. Clone the repo, or download it as a ZIP and unzip it where you want to keep it.
+2. Double-click **`setup.bat`**. It looks for Python, makes the **Screen Time Tracker** shortcut for
+   this PC and starts the tracker. The shortcut is not in git, because it holds paths that are only
+   right on one PC. Running `setup.bat` again is safe. If it says Python was not found, install
+   Python 3.11 or newer from python.org and tick "Add python.exe to PATH".
+
+   To do it by hand, make the shortcut in PowerShell in this folder (or just run
+   `pythonw -m screentime tray`):
 
    ```powershell
    $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$PWD\Screen Time Tracker.lnk")
@@ -20,8 +43,6 @@ libraries, so there is no `.venv` and no `requirements.txt`.
    $s.WorkingDirectory = $PWD.Path
    $s.Save()
    ```
-
-   Or skip the shortcut and run `pythonw -m screentime tray` in this folder.
 3. Follow Start below. Load the browser extension on this PC too, in Chrome and Edge.
 4. Check it with `python -m unittest discover -s tests -t .` (about 40 seconds, 288 tests).
 
